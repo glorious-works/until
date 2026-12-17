@@ -1,4 +1,12 @@
 import {
+  addCalendarMonths,
+  civilDayDiff,
+  formatCivilDate,
+  isValidCivilDate,
+  parseCivilDate,
+  type CivilDate,
+} from "@glorious-works/signal-ui/dates";
+import {
   DAY,
   HOUR,
   MIN,
@@ -9,15 +17,11 @@ import {
   wallOf,
   zoneAbbr,
   zonePlaceName,
-} from "./zones";
+} from "@glorious-works/signal-ui/zones";
+
+export { addCalendarMonths, civilDayDiff, formatCivilDate, isValidCivilDate, parseCivilDate, type CivilDate };
 
 export type UnitFormat = "wdhms" | "dhms" | "d";
-
-export interface CivilDate {
-  year: number;
-  month: number;
-  day: number;
-}
 
 export interface InstantCountdownConfig {
   kind: "instant";
@@ -84,43 +88,6 @@ export function sanitiseName(raw: string): string {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, MAX_NAME_LENGTH);
-}
-
-/** Add whole calendar months, clamping to the target month's last valid day (e.g. 31 Jan + 1m -> 28 Feb). */
-export function addCalendarMonths(d: CivilDate, months: number): CivilDate {
-  const totalMonths = d.year * 12 + (d.month - 1) + months;
-  const year = Math.floor(totalMonths / 12);
-  const month = ((totalMonths % 12) + 12) % 12 + 1;
-  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  return { year, month, day: Math.min(d.day, lastDay) };
-}
-
-export function isValidCivilDate(year: number, month: number, day: number): boolean {
-  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
-  if (year < 1970 || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31) return false;
-  const check = new Date(Date.UTC(year, month - 1, day));
-  return check.getUTCFullYear() === year && check.getUTCMonth() + 1 === month && check.getUTCDate() === day;
-}
-
-export function parseCivilDate(raw: string): CivilDate | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
-  if (!m) return null;
-  const year = Number(m[1]);
-  const month = Number(m[2]);
-  const day = Number(m[3]);
-  if (!isValidCivilDate(year, month, day)) return null;
-  return { year, month, day };
-}
-
-export function formatCivilDate(d: CivilDate): string {
-  return `${String(d.year).padStart(4, "0")}-${pad2(d.month)}-${pad2(d.day)}`;
-}
-
-/** Exact civil calendar days from a to b (b minus a), immune to 23- and 25-hour DST days. */
-export function civilDayDiff(from: CivilDate, to: CivilDate): number {
-  const a = Date.UTC(from.year, from.month - 1, from.day);
-  const b = Date.UTC(to.year, to.month - 1, to.day);
-  return Math.round((b - a) / DAY);
 }
 
 export function formatCivilDateLong(d: CivilDate): string {

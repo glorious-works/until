@@ -7,7 +7,7 @@ import {
   type CountdownConfig,
   type UnitFormat,
 } from "./countdown";
-import { canonicalZone, isValidZone } from "./zones";
+import { canonicalZone, isValidZone } from "@glorious-works/signal-ui/zones";
 
 export { MAX_NAME_LENGTH, sanitiseName };
 

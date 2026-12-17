@@ -163,11 +163,11 @@ test.describe("bespoke pickers, sharing, error handling and visual stability", (
     await page.locator("#target-zone").click();
     const zoneDialog = page.getByRole("dialog", { name: "Choose time zone" });
     await expect(zoneDialog).toBeVisible();
-    await expect(zoneDialog.locator(".zone-local-badge")).toHaveText("Local");
+    await expect(zoneDialog.locator(".gw-zone-local-badge")).toHaveText("Local");
 
     const zoneSearch = zoneDialog.getByRole("combobox", { name: "Search time zone" });
     await zoneSearch.fill("IST");
-    await expect(zoneDialog.locator(".zone-empty")).toContainText("ambiguous");
+    await expect(zoneDialog.locator(".gw-zone-empty")).toContainText("ambiguous");
 
     await zoneSearch.fill("London");
     await zoneSearch.press("Enter");

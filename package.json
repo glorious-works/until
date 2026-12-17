@@ -18,5 +18,8 @@
     "typescript": "^5.9.3",
     "vite": "8.3.8",
     "vitest": "5.1.1"
+  },
+  "dependencies": {
+    "@glorious-works/signal-ui": "github:glorious-works/signal-ui#v0.1.0"
   }
 }

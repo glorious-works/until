@@ -2,16 +2,16 @@
 
 Until, a Glorious Works countdown maker and poster at `https://glorious.works/until/`. `docs/spec.md` is the source of truth for date rules, URL-hash format, and acceptance cases.
 
-**Stack:** Vite 8 + TypeScript (zero runtime framework dependencies), Vitest, Playwright. Builds a static export in `out/` under base path `/until/`. No API routes, no database, no cookies, no `localStorage`, no env vars.
+**Stack:** Vite 8 + TypeScript + `@glorious-works/signal-ui` (zero runtime framework dependencies), Vitest, Playwright. Builds a static export in `out/` under base path `/until/`. No API routes, no database, no cookies, no `localStorage`, no env vars.
 
 ## Key files
 - `docs/spec.md`: public specification and acceptance test cases.
 - `PRODUCT.md`, `DESIGN.md`, `.impeccable/`: Impeccable product brief, Signal Split-Flap design system specification, and surface direction contract (local audit/critique runs stay gitignored in `.impeccable/`).
-- `src/lib/zones.ts`, `src/data/cities.json`: IANA zone validation, canonical zone mapping (handling legacy V8 names such as `Asia/Calcutta` -> `Asia/Kolkata`), city/zone search, and abbreviation rejection.
+- `@glorious-works/signal-ui` (pinned from `glorious-works/signal-ui`): shared Date, mechanical Time, and Time Zone pickers, canonical IANA zone engine, curated city list, civil-date utilities, and Signal picker stylesheet.
 - `src/lib/countdown.ts`: instant countdown maths (ceiling seconds, drift-free next-tick scheduling, permanent clamp at zero) and `Just Days` civil calendar maths across DST boundaries.
 - `src/lib/hash.ts`: URL fragment encoder/decoder (`#t=...&z=...&n=...&u=...`), always terminating on `u=<unit>` so chat auto-linkers never clip trailing punctuation.
 - `src/ui/splitFlap.ts`: mechanical 3D split-flap board renderer (full poster and miniature live builder preview) with batched layout flush, dynamic `.is-wide`/`.is-xwide` drum scaling, and `prefers-reduced-motion` support.
-- `src/ui/pickers.ts`, `src/ui/icons.ts`: bespoke viewport-aware Date, mechanical Time, and browsable/searchable Time Zone pickers with roving-tabindex keyboard navigation and mobile `<640px` bottom sheets.
+- `src/ui/icons.ts`: Until masthead and poster SVG icons built on `@glorious-works/signal-ui/icons`.
 - `src/main.ts`, `src/styles.css`, `index.html`: Signal poster and compact 24rem bench builder UI.
 - `public/.htaccess`: strict static CSP (`script-src 'self'; style-src 'self'`, zero `'unsafe-inline'`, GoatCounter pixel only).
 - `public/sunburst.svg`, `public/favicon.*`, `public/apple-touch-icon.png`: copies of the brand masters in `glorious-works/brand`. Never edit them here; change the master there and recopy.

@@ -1,4 +1,18 @@
 import {
+  closeAnyPopover,
+  createDatePicker,
+  createTimePicker,
+  createZonePicker,
+  type ZonePickerController,
+} from "@glorious-works/signal-ui/pickers";
+import {
+  canonicalZone,
+  detectBrowserZone,
+  formatUtcOffset,
+  offsetMin,
+  zonePlaceName,
+} from "@glorious-works/signal-ui/zones";
+import {
   FORMAT_LABELS,
   configToDraft,
   defaultBuilderDraft,
@@ -11,21 +25,7 @@ import {
   type UnitFormat,
 } from "./lib/countdown";
 import { MAX_NAME_LENGTH, decodeHash, encodeHash } from "./lib/hash";
-import {
-  canonicalZone,
-  detectBrowserZone,
-  formatUtcOffset,
-  offsetMin,
-  zonePlaceName,
-} from "./lib/zones";
 import { arrowLeftIcon, copyIcon, editIcon, fullscreenIcon, plusIcon } from "./ui/icons";
-import {
-  closeAnyPopover,
-  createDatePicker,
-  createTimePicker,
-  createZonePicker,
-  type ZonePickerController,
-} from "./ui/pickers";
 import { createSplitFlapBoard, type SplitFlapBoardController } from "./ui/splitFlap";
 
 type AppView =

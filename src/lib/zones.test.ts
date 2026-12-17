@@ -10,7 +10,7 @@ import {
   searchZones,
   wallOf,
   zonePlaceName,
-} from "./zones";
+} from "@glorious-works/signal-ui/zones";
 
 describe("zones", () => {
   it("validates every curated city zone and maps runtime canonical names back", () => {
