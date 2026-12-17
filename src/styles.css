@@ -53,16 +53,12 @@
 
   /* Derived surface hairlines, overlays, and grounded bench shadows */
   --rule-subtle: color-mix(in srgb, var(--ink) 16%, transparent);
-  --rule-cell: color-mix(in srgb, var(--ink) 24%, transparent);
   --sheen-top: color-mix(in srgb, var(--cream) 14%, transparent);
-  --sheen-hover: color-mix(in srgb, var(--cream) 20%, transparent);
   --shade-bottom: color-mix(in srgb, var(--chassis-seam) 28%, transparent);
-  --backdrop: color-mix(in srgb, var(--chassis-seam) 44%, transparent);
   --rule-plaque: color-mix(in srgb, var(--ink) 26%, transparent);
   --shadow-chassis: 0 14px 32px color-mix(in srgb, var(--chassis) 24%, transparent);
   --shadow-chassis-mini: 0 10px 24px color-mix(in srgb, var(--chassis) 18%, transparent);
   --shadow-plaque: 0 8px 20px color-mix(in srgb, var(--chassis) 16%, transparent);
-  --shadow-popover: 0 12px 28px color-mix(in srgb, var(--chassis) 22%, transparent);
   --shadow-card: 0 3px 8px color-mix(in srgb, var(--chassis-seam) 38%, transparent);
 
   --gutter: clamp(16px, 5vw, 72px);
