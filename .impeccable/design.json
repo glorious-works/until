@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-17T14:12:00Z",
+  "title": "Design System: Until",
+  "extensions": {
+    "colorMeta": {
+      "signal-yellow": {
+        "role": "neutral",
+        "displayName": "Signal Yellow",
+        "canonical": "#FEC94E",
+        "tonalRamp": ["#3B2B05", "#61480B", "#8D6A14", "#BA8E22", "#E6B235", "#FEC94E", "#FFDF8E", "#FFF5D6"]
+      },
+      "cobalt": {
+        "role": "secondary",
+        "displayName": "Deep Cobalt",
+        "canonical": "#142A7A",
+        "tonalRamp": ["#081136", "#0E2163", "#142A7A", "#1E3FA3", "#3A62D0", "#6B8DE0", "#A6BCF0", "#E4ECFC"]
+      },
+      "tomato": {
+        "role": "primary",
+        "displayName": "Signal Tomato",
+        "canonical": "#C83C25",
+        "tonalRamp": ["#4A1208", "#7A2011", "#A32C19", "#C83C25", "#DF5D44", "#EE8A75", "#F8BCAE", "#FDE8E2"]
+      },
+      "chassis": {
+        "role": "neutral",
+        "displayName": "Charcoal Chassis",
+        "canonical": "#181A22",
+        "tonalRamp": ["#0B0D13", "#181A22", "#262C42", "#3D4359", "#60667B", "#8E93A6", "#C4C7D2", "#ECEEF2"]
+      },
+      "cream": {
+        "role": "neutral",
+        "displayName": "Bench Cream",
+        "canonical": "#FFF8E7",
+        "tonalRamp": ["#3A3428", "#655D4B", "#8F846E", "#B8AC94", "#D7CEB8", "#EDE2C4", "#F4E8C8", "#FFF8E7"]
+      }
+    },
+    "typographyMeta": {
+      "flap-digit": { "displayName": "Flap Digit", "purpose": "Individual mechanical split-flap numerals." },
+      "today-slat": { "displayName": "Today Slat", "purpose": "Wide Tomato destination slat for arrival day." },
+      "today-mini": { "displayName": "Today Mini", "purpose": "Miniature preview slat for arrival day." },
+      "poster-event": { "displayName": "Poster Event", "purpose": "Uppercase event headline above the chassis." },
+      "page-title": { "displayName": "Page Title", "purpose": "Builder display heading (UNTIL.)." },
+      "target-primary": { "displayName": "Target Primary", "purpose": "Local conclusion date and time caption below the board." },
+      "time-readout": { "displayName": "Time Readout", "purpose": "Tabular 24-hour readout inside the time trigger and input." },
+      "status": { "displayName": "Status / Bay", "purpose": "Unit labels and masthead actions." },
+      "label": { "displayName": "Label", "purpose": "Buttons, pills, picker triggers, and form labels." },
+      "body": { "displayName": "Body", "purpose": "Running copy and inputs." }
+    },
+    "shadows": [
+      { "name": "shadow-chassis", "value": "0 14px 32px rgba(24, 26, 34, 0.24)", "purpose": "Grounds the dark mechanical split-flap housing on the yellow bench." },
+      { "name": "shadow-popover", "value": "0 12px 28px rgba(24, 26, 34, 0.22)", "purpose": "Lifts bespoke date, time, and zone pickers cleanly above controls." },
+      { "name": "shadow-card", "value": "0 3px 8px rgba(11, 13, 19, 0.38)", "purpose": "Separates individual digit drums inside the recessed chassis." }
+    ],
+    "motion": [
+      { "name": "flap-drop-top", "value": "175ms cubic-bezier(0.35, 0, 0.85, 0.25)", "purpose": "Gravity-accelerated top leaf drop." },
+      { "name": "flap-drop-bottom", "value": "190ms cubic-bezier(0.15, 0.85, 0.35, 1)", "purpose": "Crisp mechanical bottom leaf settle." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "520px" },
+      { "name": "sheet", "value": "639px" },
+      { "name": "poster-grid", "value": "860px" },
+      { "name": "bench-stack", "value": "980px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Cobalt Split-Flap Drum",
+      "kind": "custom",
+      "refersTo": "flap-cobalt",
+      "description": "Individual deep-cobalt mechanical digit card with cream numeral and horizontal hinge seam.",
+      "html": "<div class=\"ds-flap-card ds-flap-cobalt\"><span class=\"ds-half ds-top\"><span>4</span></span><span class=\"ds-half ds-bottom\"><span>4</span></span><span class=\"ds-seam\"></span></div>",
+      "css": ".ds-flap-card{position:relative;width:72px;height:112px;border-radius:7px;background:#0B0D13;overflow:hidden}.ds-half{position:absolute;left:0;right:0;height:50%;overflow:hidden;display:flex;justify-content:center}.ds-top{top:0;background:#17328E}.ds-bottom{bottom:0;background:#0E2163}.ds-half span{font-family:'League Gothic','Arial Narrow',sans-serif;font-size:84px;line-height:112px;color:#FFF8E7}.ds-bottom span{transform:translateY(-50%)}.ds-seam{position:absolute;left:0;right:0;top:50%;height:2px;background:#0B0D13}"
+    },
+    {
+      "name": "Tomato Seconds Drum",
+      "kind": "custom",
+      "refersTo": "flap-tomato",
+      "description": "Live ticking seconds split-flap card in Signal Tomato with Cream numeral.",
+      "html": "<div class=\"ds-flap-card ds-flap-tomato\"><span class=\"ds-half ds-top\"><span>5</span></span><span class=\"ds-half ds-bottom\"><span>5</span></span><span class=\"ds-seam\"></span></div>",
+      "css": ".ds-flap-card{position:relative;width:72px;height:112px;border-radius:7px;background:#0B0D13;overflow:hidden}.ds-half{position:absolute;left:0;right:0;height:50%;overflow:hidden;display:flex;justify-content:center}.ds-top{top:0;background:#C83C25}.ds-bottom{bottom:0;background:#A32C19}.ds-half span{font-family:'League Gothic','Arial Narrow',sans-serif;font-size:84px;line-height:112px;color:#FFF8E7}.ds-bottom span{transform:translateY(-50%)}.ds-seam{position:absolute;left:0;right:0;top:50%;height:2px;background:#0B0D13}"
+    },
+    {
+      "name": "Primary Action Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Solid ink pill with Signal Yellow text for opening or updating the countdown.",
+      "html": "<button class=\"ds-btn-primary\">Open countdown</button>",
+      "css": ".ds-btn-primary{border:2px solid #1E1E1E;border-radius:999px;background:#1E1E1E;color:#FEC94E;font-family:'Barlow',sans-serif;font-weight:600;font-size:15px;min-height:46px;padding:10px 24px;cursor:pointer}.ds-btn-primary:hover{text-decoration:underline;text-underline-offset:3px}.ds-btn-primary:focus-visible{outline:3px solid #1E1E1E;outline-offset:3px}"
+    },
+    {
+      "name": "Picker Trigger",
+      "kind": "input",
+      "refersTo": "picker-trigger",
+      "description": "Compact cream bench button with Cobalt icon for date, time, or time zone selection.",
+      "html": "<button class=\"ds-picker\">Fri 18 Dec 2026</button>",
+      "css": ".ds-picker{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border:1.5px solid #1E1E1E;border-radius:6px;background:#FFF8E7;color:#1E1E1E;font-family:'Barlow',sans-serif;font-weight:600;font-size:15px;cursor:pointer}.ds-picker:hover{background:#F4E8C8}.ds-picker:focus-visible{outline:3px solid #1E1E1E;outline-offset:3px}"
+    },
+    {
+      "name": "Active Format Pill",
+      "kind": "chip",
+      "refersTo": "format-pill-active",
+      "description": "Selected unit format pill filled in Deep Cobalt with Cream text.",
+      "html": "<span class=\"ds-pill-active\">Days / Hours / Minutes / Seconds</span>",
+      "css": ".ds-pill-active{display:inline-flex;align-items:center;min-height:44px;padding:8px 15px;border-radius:999px;border:1.5px solid #142A7A;background:#142A7A;color:#FFF8E7;font-family:'Barlow',sans-serif;font-weight:600;font-size:13px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Signal Split-Flap Board",
+    "overview": "A precision Solari-inspired mechanical split-flap departure clock sitting on the Glorious Works Signal Bench. The entire page sits on sunlit Signal Yellow (#FEC94E), while the countdown itself inhabits a matte recessed charcoal-ink chassis (#181A22) housing individual 3D mechanical digit drums. Deep Cobalt (#17328E top / #0E2163 bottom) leaves hold steady units (Weeks, Days, Hours, Minutes) with warm Cream (#FFF8E7) League Gothic numerals, while Signal Tomato (#C83C25 / #A32C19) belongs exclusively to the live beating heart of the clock (the ticking Seconds bay, the final 1 Day, TODAY., and the settled arrival stamp).",
+    "keyCharacteristics": [
+      "Sunlit Signal Yellow ground edge to edge, never broken into unrelated neutral panels",
+      "Matte charcoal split-flap chassis with individual per-digit 3D falling leaves, horizontal hinge seams, and twin side notches",
+      "Full Glorious Works palette working in harmony: Signal Yellow ground, Deep Cobalt mechanical leaves, Cream numerals and pickers, Ink structure, and Signal Tomato as the single live focal accent",
+      "Compact, intrinsic-width controls aligned to one 24rem bench column beside a live miniature split-flap preview",
+      "Bespoke viewport-aware popovers (flipping upward on desktop, presenting as fixed bottom sheets under 640px) with zero browser-default form chrome"
+    ],
+    "rules": [
+      {
+        "name": "The One Focal Pulse Rule",
+        "body": "Tomato marks the single live focal point per view: the Until. full stop on the builder, the ticking Seconds bay while active, or the arrival slat/stamp once concluded. Never scatter Tomato across decorative borders or secondary buttons.",
+        "section": "colors"
+      },
+      {
+        "name": "The Intrinsic Width Rule",
+        "body": "Form controls size to their content inside a disciplined 24rem bench column (Event name, paired Date + Time, Time zone) rather than stretching edge to edge across the viewport.",
+        "section": "layout"
+      }
+    ],
+    "dos": [
+      "Do keep the page ground flat Signal Yellow (#FEC94E) and let the dark charcoal chassis and Cobalt/Tomato leaves supply depth and colour richness.",
+      "Do keep form fields compact and aligned inside the 24rem bench column.",
+      "Do position popovers with CSS classes (.is-above, .is-align-right, <640px bottom sheet) so strict style-src 'self' CSP never needs 'unsafe-inline'.",
+      "Do maintain >=44px touch targets on mobile/coarse pointers and full keyboard navigation across every bespoke picker.",
+      "Do copy favicons, sunburst mark, and fonts from glorious-works/brand and glorious-works/site rather than redrawing them here."
+    ],
+    "donts": [
+      "Don't fall back to bare yellow-and-black grid boxes or unstyled browser <input type=\"time\"> controls.",
+      "Don't add user theme pickers, stickers, decorative gears/rivets, or count-up timers.",
+      "Don't animate filter: brightness() or read offsetWidth inside a per-digit loop.",
+      "Don't write to document.cookie, localStorage, or sessionStorage."
+    ]
+  }
+}

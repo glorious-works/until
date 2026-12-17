@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  CITIES,
   canonicalZone,
   formatUtcOffset,
+  getCities,
   isAbbreviation,
   isValidZone,
   localToInstant,
@@ -14,8 +14,9 @@ import {
 
 describe("zones", () => {
   it("validates every curated city zone and maps runtime canonical names back", () => {
-    expect(CITIES.length).toBeGreaterThan(100);
-    for (const c of CITIES) {
+    const cities = getCities();
+    expect(cities.length).toBeGreaterThan(100);
+    for (const c of cities) {
       expect(isValidZone(c.zone)).toBe(true);
       const resolved = new Intl.DateTimeFormat("en-GB", { timeZone: c.zone }).resolvedOptions().timeZone;
       expect(canonicalZone(resolved)).toBe(c.zone);
@@ -55,10 +56,13 @@ describe("zones", () => {
     expect(isAbbreviation("IST")).toBe(true);
     expect(isAbbreviation("CST")).toBe(true);
     expect(isAbbreviation("BST")).toBe(true);
+    expect(isAbbreviation("bst")).toBe(true);
+    expect(isAbbreviation("pst")).toBe(true);
     expect(isAbbreviation("AEDT")).toBe(true);
     expect(isAbbreviation("UTC")).toBe(false);
 
     expect(searchZones("IST")).toEqual([]);
+    expect(searchZones("bst")).toEqual([]);
     expect(searchZones("CST")).toEqual([]);
     expect(searchZones("EST")).toEqual([]);
 
@@ -70,7 +74,7 @@ describe("zones", () => {
   });
 
   it("formats UTC offsets with typographic minus sign", () => {
-    expect(formatUtcOffset(0)).toBe("UTC");
+    expect(formatUtcOffset(0)).toBe("UTC+0");
     expect(formatUtcOffset(60)).toBe("UTC+1");
     expect(formatUtcOffset(330)).toBe("UTC+5:30");
     expect(formatUtcOffset(-360)).toBe("UTC−6");

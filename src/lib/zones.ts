@@ -32,6 +32,8 @@ export interface ZoneOption {
 }
 
 const fmtCache = new Map<string, Intl.DateTimeFormat>();
+const abbrFmtCache = new Map<string, Intl.DateTimeFormat>();
+const validCache = new Map<string, boolean>();
 
 function zoneFmt(zone: string): Intl.DateTimeFormat {
   let f = fmtCache.get(zone);
@@ -51,13 +53,27 @@ function zoneFmt(zone: string): Intl.DateTimeFormat {
   return f;
 }
 
+function abbrFmt(locale: string, zone: string): Intl.DateTimeFormat {
+  const key = `${locale}|${zone}`;
+  let f = abbrFmtCache.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: "short" });
+    abbrFmtCache.set(key, f);
+  }
+  return f;
+}
+
 /** True when the runtime accepts this IANA time zone name. */
 export function isValidZone(zone: string): boolean {
   if (!zone || zone.length > 64) return false;
+  const cached = validCache.get(zone);
+  if (cached !== undefined) return cached;
   try {
-    zoneFmt(zone);
+    new Intl.DateTimeFormat("en-US", { timeZone: zone });
+    validCache.set(zone, true);
     return true;
   } catch {
+    validCache.set(zone, false);
     return false;
   }
 }
@@ -146,7 +162,7 @@ export function zoneAbbr(zone: string, ms: number, country?: string): string {
   const locales = country ? [`en-${country}`, "en-GB", "en-US"] : ["en-GB", "en-US"];
   for (const loc of locales) {
     try {
-      const part = new Intl.DateTimeFormat(loc, { timeZone: zone, timeZoneName: "short" })
+      const part = abbrFmt(loc, zone)
         .formatToParts(new Date(ms))
         .find((p) => p.type === "timeZoneName")?.value;
       if (part === "GMT+0") return "GMT";
@@ -159,7 +175,7 @@ export function zoneAbbr(zone: string, ms: number, country?: string): string {
 }
 
 export function formatUtcOffset(min: number): string {
-  if (min === 0) return "UTC";
+  if (min === 0) return "UTC+0";
   const sign = min > 0 ? "+" : "−";
   const abs = Math.abs(min);
   const h = Math.floor(abs / 60);
@@ -167,7 +183,13 @@ export function formatUtcOffset(min: number): string {
   return `UTC${sign}${h}${m ? `:${String(m).padStart(2, "0")}` : ""}`;
 }
 
-export const CITIES: City[] = (data as City[]).filter((c) => isValidZone(c.zone));
+let cachedCities: City[] | null = null;
+export function getCities(): City[] {
+  if (!cachedCities) {
+    cachedCities = (data as City[]).filter((c) => isValidZone(c.zone));
+  }
+  return cachedCities;
+}
 
 const fold = (s: string) =>
   s
@@ -180,7 +202,8 @@ const fold = (s: string) =>
 export function cityForZone(zone: string): City | undefined {
   const canon = canonicalZone(zone);
   const tail = fold(canon.split("/").pop() ?? "");
-  return CITIES.find((c) => c.zone === canon && fold(c.name) === tail) ?? CITIES.find((c) => c.zone === canon);
+  const list = getCities();
+  return list.find((c) => c.zone === canon && fold(c.name) === tail) ?? list.find((c) => c.zone === canon);
 }
 
 /** Human-readable place name for a zone (e.g. "London", "Sydney", "UTC"). */
@@ -193,15 +216,6 @@ export function zonePlaceName(zone: string): string {
   return tail.replace(/_/g, " ");
 }
 
-/** Label shown in the builder's time zone input. */
-export function formatZoneChoice(zone: string): string {
-  const canon = canonicalZone(zone);
-  if (canon === "UTC") return "UTC (Coordinated Universal Time)";
-  const city = cityForZone(canon);
-  if (city) return `${city.name} (${canon})`;
-  return canon;
-}
-
 // Common ambiguous zone abbreviations: shown for display, never accepted as search input.
 const ABBREVIATIONS = new Set(
   (
@@ -211,9 +225,21 @@ const ABBREVIATIONS = new Set(
   ).split(" "),
 );
 
+/**
+ * True when the query is an ambiguous zone abbreviation.
+ * Rejects uppercase abbreviations unconditionally (e.g. "IST", "BST", "CST"), and also flags
+ * lowercase abbreviations (e.g. "bst", "pst", "est") that do not start any curated city or country name.
+ */
 export function isAbbreviation(query: string): boolean {
   const trimmed = query.trim();
-  return ABBREVIATIONS.has(trimmed) && trimmed === trimmed.toUpperCase();
+  const upper = trimmed.toUpperCase();
+  if (!ABBREVIATIONS.has(upper)) return false;
+  if (trimmed === upper) return true;
+  const q = fold(trimmed);
+  const matchesPlace = getCities().some(
+    (c) => fold(c.name).startsWith(q) || (c.aka ? fold(c.aka).startsWith(q) : false) || fold(c.country).startsWith(q),
+  );
+  return !matchesPlace;
 }
 
 const COUNTRY_AKA: Record<string, string> = { GB: "uk britain", US: "usa us", AE: "uae" };
@@ -227,7 +253,7 @@ function supportedIanaZones(): string[] {
     const raw = Intl.supportedValuesOf("timeZone");
     allIanaZones = ["UTC", ...raw.map(canonicalZone).filter((z, i, arr) => isValidZone(z) && arr.indexOf(z) === i)];
   } catch {
-    allIanaZones = ["UTC", ...Array.from(new Set(CITIES.map((c) => c.zone)))];
+    allIanaZones = ["UTC", ...Array.from(new Set(getCities().map((c) => c.zone)))];
   }
   return allIanaZones;
 }
@@ -249,7 +275,7 @@ export function searchZones(query: string, limit = 8): ZoneOption[] {
     scored.push([q === "utc" ? 0 : 2, { zone: "UTC", label: "UTC", detail: "Coordinated Universal Time" }]);
   }
 
-  for (const c of CITIES) {
+  for (const c of getCities()) {
     const name = fold(c.name);
     const aka = c.aka ? fold(c.aka) : "";
     const zone = fold(c.zone.replace(/_/g, " "));
@@ -280,7 +306,6 @@ export function searchZones(query: string, limit = 8): ZoneOption[] {
     }
   }
 
-  // Keep the best-ranked match per label+zone combination.
   const deduped: ZoneOption[] = [];
   const seenKey = new Set<string>();
   for (const [, opt] of scored.sort((a, b) => a[0] - b[0] || a[1].label.localeCompare(b[1].label))) {

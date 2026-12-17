@@ -1,26 +1,20 @@
 import {
+  MAX_NAME_LENGTH,
   formatCivilDate,
   isValidCivilDate,
   parseCivilDate,
+  sanitiseName,
   type CountdownConfig,
   type UnitFormat,
 } from "./countdown";
 import { canonicalZone, isValidZone } from "./zones";
 
-export const MAX_NAME_LENGTH = 100;
+export { MAX_NAME_LENGTH, sanitiseName };
 
 export type HashParseResult =
   | { kind: "empty" }
   | { kind: "valid"; config: CountdownConfig }
   | { kind: "invalid"; reason: string };
-
-export function sanitiseName(raw: string): string {
-  return raw
-    .replace(/[\u0000-\u001F\u007F]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, MAX_NAME_LENGTH);
-}
 
 function pad2(n: number): string {
   return String(n).padStart(2, "0");

@@ -28,7 +28,7 @@ test.describe("static export and zero-storage invariants", () => {
 
   test("sets zero cookies and touches neither localStorage nor sessionStorage", async ({ page }) => {
     await openAt(page, Date.UTC(2026, 11, 17, 13, 0, 0));
-    await page.getByLabel("Event name").fill("Winter walk");
+    await page.getByLabel("Event name").fill("Christmas drinks");
     await page.getByRole("button", { name: "Open countdown" }).click();
     await expect(page.getByTestId("poster")).toBeVisible();
     await page.getByRole("button", { name: "Edit" }).click();
@@ -83,7 +83,6 @@ test.describe("cross-zone countdown accuracy", () => {
     await expect(page.getByTestId("arrival-stamp")).toHaveText("Time's up");
     await expect(page.getByTestId("poster")).toHaveAttribute("data-status", "concluded");
 
-    // Advance 10 minutes past zero: still stopped cleanly at zero.
     await page.clock.runFor(10 * 60_000);
     await expect(page.getByTestId("value-days")).toHaveText("0");
     await expect(page.getByTestId("value-hours")).toHaveText("00");
@@ -112,7 +111,6 @@ test.describe("cross-zone countdown accuracy", () => {
   });
 
   test("Just Days honours local midnight in each viewer zone", async ({ page }, info) => {
-    // 2026-12-24T22:00Z is 24 Dec in London and Chicago, already 25 Dec in Sydney.
     await openAt(page, Date.UTC(2026, 11, 24, 22, 0, 0), "#t=2026-12-25&n=Christmas&u=d");
 
     await expect(page.getByTestId("event-name")).toHaveText("Christmas");
@@ -136,8 +134,8 @@ test.describe("cross-zone countdown accuracy", () => {
   });
 });
 
-test.describe("builder, sharing, error handling and visual stability", () => {
-  test("creates a countdown link, rejects zone abbreviations, copies URL, and edits cleanly", async ({
+test.describe("bespoke pickers, sharing, error handling and visual stability", () => {
+  test("creates a countdown using bespoke date, time and zone pickers, copies URL, and edits cleanly", async ({
     page,
     context,
   }) => {
@@ -146,41 +144,57 @@ test.describe("builder, sharing, error handling and visual stability", () => {
 
     await page.getByLabel("Event name").fill("Album launch!");
     await page.getByText("Weeks / Days / Hours / Minutes / Seconds").click();
-    await page.getByLabel("Date").fill("2027-07-17");
-    await page.getByLabel("Time", { exact: true }).fill("09:00");
 
-    // Verify ambiguous abbreviation is rejected cleanly
-    const zoneInput = page.getByRole("combobox", { name: "Time zone" });
-    await zoneInput.fill("IST");
-    await expect(page.locator(".zone-empty")).toContainText("ambiguous");
+    // Use bespoke Date picker popover
+    await page.locator("#target-date").click();
+    await expect(page.getByRole("dialog", { name: "Choose date" })).toBeVisible();
+    await page.locator("#target-date-direct").fill("2027-07-17");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#target-date")).toHaveAttribute("data-date", "2027-07-17");
 
-    // Pick London via search
-    await zoneInput.fill("London");
-    await zoneInput.press("Enter");
+    // Use bespoke Mechanical Time picker popover
+    await page.locator("#target-time").click();
+    const timeDialog = page.getByRole("dialog", { name: "Choose time" });
+    await expect(timeDialog).toBeVisible();
+    await timeDialog.getByRole("button", { name: "18:00" }).click();
+    await expect(page.locator("#target-time")).toHaveAttribute("data-time", "18:00");
+
+    // Use bespoke Time Zone picker popover (browsable before typing + rejects abbreviations)
+    await page.locator("#target-zone").click();
+    const zoneDialog = page.getByRole("dialog", { name: "Choose time zone" });
+    await expect(zoneDialog).toBeVisible();
+    await expect(zoneDialog.locator(".zone-local-badge")).toHaveText("Local");
+
+    const zoneSearch = zoneDialog.getByRole("combobox", { name: "Search time zone" });
+    await zoneSearch.fill("IST");
+    await expect(zoneDialog.locator(".zone-empty")).toContainText("ambiguous");
+
+    await zoneSearch.fill("London");
+    await zoneSearch.press("Enter");
     await expect(page.getByTestId("zone-meta")).toContainText("Europe/London");
 
-    // Open countdown poster
+    // Open countdown poster (18:00 BST in July == 17:00 UTC)
     await page.getByRole("button", { name: "Open countdown" }).click();
     await expect(page.getByTestId("poster")).toBeVisible();
-    await expect(page).toHaveURL(/#t=2027-07-17T08:00Z&z=Europe\/London&n=Album\+launch%21&u=wdhms$/);
+    await expect(page).toHaveURL(/#t=2027-07-17T17:00Z&z=Europe\/London&n=Album\+launch%21&u=wdhms$/);
 
     // Copy link from poster
     await page.getByRole("button", { name: "Copy link" }).click();
     await expect(page.getByTestId("toast")).toHaveText("Link copied");
     const clip = await page.evaluate(() => navigator.clipboard.readText());
-    expect(clip).toMatch(/\/until\/#t=2027-07-17T08:00Z&z=Europe\/London&n=Album\+launch%21&u=wdhms$/);
+    expect(clip).toMatch(/\/until\/#t=2027-07-17T17:00Z&z=Europe\/London&n=Album\+launch%21&u=wdhms$/);
 
-    // Edit pre-fills existing fields
+    // Edit pre-fills existing fields cleanly
     await page.getByRole("button", { name: "Edit" }).click();
     await expect(page.getByLabel("Event name")).toHaveValue("Album launch!");
-    await expect(page.getByLabel("Date")).toHaveValue("2027-07-17");
-    await expect(page.getByLabel("Time", { exact: true })).toHaveValue("09:00");
+    await expect(page.locator("#target-date")).toHaveAttribute("data-date", "2027-07-17");
+    await expect(page.locator("#target-time")).toHaveAttribute("data-time", "18:00");
 
-    // Switch to Just Days hides time and zone
+    // Switch to Just Days hides time and zone pickers
     await page.getByText("Just Days").click();
-    await expect(page.getByLabel("Time", { exact: true })).toBeHidden();
-    await expect(zoneInput).toBeHidden();
-    await page.getByRole("button", { name: "Open countdown" }).click();
+    await expect(page.locator("#target-time")).toBeHidden();
+    await expect(page.locator("#target-zone")).toBeHidden();
+    await page.getByRole("button", { name: "Update countdown" }).click();
     await expect(page).toHaveURL(/#t=2027-07-17&n=Album\+launch%21&u=d$/);
 
     // New clears back to bare builder
@@ -204,14 +218,14 @@ test.describe("builder, sharing, error handling and visual stability", () => {
     expect(errors).toEqual([]);
   });
 
-  test("seconds digits do not shift horizontally as numbers tick", async ({ page }) => {
+  test("split-flap seconds bay holds rock-steady width as digits flip", async ({ page }) => {
     const hash = "#t=2026-12-25T09:00:00Z&z=UTC&u=dhms";
     await openAt(page, Date.UTC(2026, 11, 25, 8, 59, 48), hash);
 
-    const secEl = page.getByTestId("value-seconds");
+    const secBay = page.getByTestId("digits-seconds");
     const widths: number[] = [];
     for (let i = 0; i < 4; i++) {
-      const box = await secEl.boundingBox();
+      const box = await secBay.boundingBox();
       expect(box).not.toBeNull();
       widths.push(Math.round(box!.width));
       await page.clock.runFor(1000);
@@ -219,18 +233,74 @@ test.describe("builder, sharing, error handling and visual stability", () => {
     expect(new Set(widths).size).toBe(1);
   });
 
-  test("fits cleanly at 375px phone width with zero horizontal overflow", async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-
-    for (const hash of [
-      "",
-      "#t=2027-07-17T08:00Z&z=Europe/London&n=Summer+holiday&u=wdhms",
-      "#t=2027-07-17T08:00Z&z=Europe/London&n=Summer+holiday&u=dhms",
-      "#t=2027-07-17&n=Summer+holiday&u=d",
-    ]) {
-      await openAt(page, Date.UTC(2026, 11, 17, 13, 0, 0), hash);
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
-      expect(overflow).toBe(false);
+  test("fits cleanly at 375px phone width and 760px tablet with zero horizontal overflow, including long horizons and popovers", async ({
+    page,
+  }) => {
+    for (const [width, height] of [
+      [375, 812],
+      [760, 800],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      for (const hash of [
+        "",
+        "#t=2027-07-17T08:00Z&z=Europe/London&n=Summer+holiday&u=wdhms",
+        "#t=2028-06-01T18:00Z&z=Europe/London&n=Far+ahead&u=dhms",
+        "#t=2035-12-31&n=Ten+years&u=d",
+      ]) {
+        await openAt(page, Date.UTC(2026, 11, 17, 13, 0, 0), hash);
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+        expect(overflow).toBe(false);
+      }
     }
+
+    // Mobile 375x812 Time picker bottom sheet must remain completely inside the viewport
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openAt(page, Date.UTC(2026, 11, 17, 13, 0, 0));
+    await page.locator("#target-time").click();
+    const timeRect = await page.getByRole("dialog", { name: "Choose time" }).boundingBox();
+    expect(timeRect).not.toBeNull();
+    expect(timeRect!.x).toBeGreaterThanOrEqual(0);
+    expect(timeRect!.x + timeRect!.width).toBeLessThanOrEqual(375);
+    expect(timeRect!.y + timeRect!.height).toBeLessThanOrEqual(812);
+  });
+
+  test("desktop 1280x800 popovers flip upward cleanly, support keyboard nav, and restore focus on Escape", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openAt(page, Date.UTC(2026, 11, 17, 13, 0, 0));
+
+    // Date popover stays in viewport, supports ArrowRight, and restores focus on Escape
+    await page.locator("#target-date").click();
+    const dateDialog = page.getByRole("dialog", { name: "Choose date" });
+    await expect(dateDialog).toBeVisible();
+    const dateRect = await dateDialog.boundingBox();
+    expect(dateRect!.y).toBeGreaterThanOrEqual(0);
+    expect(dateRect!.y + dateRect!.height).toBeLessThanOrEqual(800);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#target-date")).toBeFocused();
+
+    // Time popover stays in viewport and supports direct HH:MM typing
+    await page.locator("#target-time").click();
+    const timeDialog = page.getByRole("dialog", { name: "Choose time" });
+    await expect(timeDialog).toBeVisible();
+    const timeRect = await timeDialog.boundingBox();
+    expect(timeRect!.y).toBeGreaterThanOrEqual(0);
+    expect(timeRect!.y + timeRect!.height).toBeLessThanOrEqual(800);
+    await page.keyboard.type("19:37");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#target-time")).toHaveAttribute("data-time", "19:37");
+    await expect(page.locator("#target-time")).toBeFocused();
+
+    // Zone popover stays in viewport and restores focus on Escape
+    await page.locator("#target-zone").click();
+    const zoneDialog = page.getByRole("dialog", { name: "Choose time zone" });
+    await expect(zoneDialog).toBeVisible();
+    const zoneRect = await zoneDialog.boundingBox();
+    expect(zoneRect!.y).toBeGreaterThanOrEqual(0);
+    expect(zoneRect!.y + zoneRect!.height).toBeLessThanOrEqual(800);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#target-zone")).toBeFocused();
   });
 });

@@ -7,6 +7,7 @@ import {
   type BuilderDraft,
   type CountdownConfig,
   type CountdownReading,
+  type CountdownStatus,
   type UnitFormat,
 } from "./lib/countdown";
 import { MAX_NAME_LENGTH, decodeHash, encodeHash } from "./lib/hash";
@@ -14,12 +15,18 @@ import {
   canonicalZone,
   detectBrowserZone,
   formatUtcOffset,
-  formatZoneChoice,
-  isAbbreviation,
   offsetMin,
-  searchZones,
-  type ZoneOption,
+  zonePlaceName,
 } from "./lib/zones";
+import { arrowLeftIcon, copyIcon, editIcon, fullscreenIcon, plusIcon } from "./ui/icons";
+import {
+  closeAnyPopover,
+  createDatePicker,
+  createTimePicker,
+  createZonePicker,
+  type ZonePickerController,
+} from "./ui/pickers";
+import { createSplitFlapBoard, type SplitFlapBoardController } from "./ui/splitFlap";
 
 type AppView =
   | { kind: "poster"; config: CountdownConfig }
@@ -36,28 +43,35 @@ let tickTimer: number | null = null;
 let toastTimer: number | null = null;
 let copyResetTimer: number | null = null;
 let pseudoFullscreen = false;
+let lastPosterStatus: CountdownStatus | null = null;
 
-// Live DOM references updated on ticks without rebuilding the whole page.
+let posterBoard: SplitFlapBoardController | null = null;
+let previewBoard: SplitFlapBoardController | null = null;
+
 let posterRefs: {
   posterEl: HTMLElement;
-  clockBandEl: HTMLElement;
+  targetBadgeEl: HTMLElement;
   targetPrimaryEl: HTMLElement;
   targetSecondaryEl: HTMLElement;
   stampEl: HTMLElement;
-  unitKey: string;
-  renderedMode: "cells" | "today" | null;
-  valueEls: Map<string, HTMLElement>;
-  labelEls: Map<string, HTMLElement>;
+  fallbackWrapEl: HTMLElement;
+  fallbackInputEl: HTMLInputElement;
+  copyBtn: HTMLButtonElement;
+  fullBtn: HTMLButtonElement | null;
+  editBtn: HTMLButtonElement;
 } | null = null;
 
 let previewRefs: {
   nameEl: HTMLElement;
-  clockEl: HTMLElement;
   targetEl: HTMLElement;
   secondaryEl: HTMLElement;
+  stampEl: HTMLElement;
+  pastNoteEl: HTMLElement;
   errorEl: HTMLElement;
   openBtn: HTMLButtonElement;
   copyBtn: HTMLButtonElement;
+  fallbackWrapEl: HTMLElement;
+  fallbackInputEl: HTMLInputElement;
 } | null = null;
 
 let announcerEl: HTMLElement | null = null;
@@ -67,6 +81,26 @@ function clearTimers(): void {
   if (tickTimer !== null) {
     window.clearTimeout(tickTimer);
     tickTimer = null;
+  }
+  if (toastTimer !== null) {
+    window.clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  if (copyResetTimer !== null) {
+    window.clearTimeout(copyResetTimer);
+    copyResetTimer = null;
+  }
+}
+
+function cleanupBoards(): void {
+  closeAnyPopover(false);
+  if (posterBoard) {
+    posterBoard.destroy();
+    posterBoard = null;
+  }
+  if (previewBoard) {
+    previewBoard.destroy();
+    previewBoard = null;
   }
 }
 
@@ -81,24 +115,14 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-function renderDigits(container: HTMLElement, text: string): void {
-  if (container.dataset.value === text) return;
-  container.dataset.value = text;
-  container.replaceChildren();
-  for (const ch of text) {
-    const span = el("span", "digit", ch);
-    container.appendChild(span);
-  }
-}
-
-function announce(message: string): void {
+function announce(message: string, showToast = true): void {
   if (announcerEl) {
     announcerEl.textContent = "";
     window.requestAnimationFrame(() => {
       if (announcerEl) announcerEl.textContent = message;
     });
   }
-  if (!toastEl) return;
+  if (!showToast || !toastEl) return;
   toastEl.textContent = message;
   toastEl.classList.remove("is-hidden");
   if (toastTimer !== null) window.clearTimeout(toastTimer);
@@ -113,7 +137,23 @@ function buildShareUrl(config: CountdownConfig): string {
   return `${window.location.origin}${window.location.pathname}${hash}`;
 }
 
-async function copyShareUrl(config: CountdownConfig, button?: HTMLButtonElement): Promise<void> {
+function createCopyFallback(): { wrap: HTMLElement; input: HTMLInputElement } {
+  const wrap = el("div", "copy-fallback is-hidden");
+  const label = el("label", "copy-fallback-label", "Copy this link manually");
+  const input = el("input", "copy-fallback-input");
+  input.type = "text";
+  input.readOnly = true;
+  input.setAttribute("aria-label", "Shareable countdown link");
+  input.addEventListener("focus", () => input.select());
+  wrap.append(label, input);
+  return { wrap, input };
+}
+
+async function copyShareUrl(
+  config: CountdownConfig,
+  button?: HTMLButtonElement,
+  fallback?: { wrap: HTMLElement; input: HTMLInputElement },
+): Promise<void> {
   const url = buildShareUrl(config);
   let copied = false;
   try {
@@ -126,35 +166,47 @@ async function copyShareUrl(config: CountdownConfig, button?: HTMLButtonElement)
   }
 
   if (!copied) {
-    const fallback = document.createElement("textarea");
-    fallback.value = url;
-    fallback.setAttribute("readonly", "");
-    fallback.className = "sr-only";
-    document.body.appendChild(fallback);
-    fallback.select();
+    const tmp = document.createElement("textarea");
+    tmp.value = url;
+    tmp.setAttribute("readonly", "");
+    tmp.className = "sr-only";
+    document.body.appendChild(tmp);
+    tmp.select();
     try {
       copied = document.execCommand("copy");
     } catch {
       copied = false;
     }
-    fallback.remove();
+    tmp.remove();
   }
 
   if (copied) {
+    fallback?.wrap.classList.add("is-hidden");
     announce("Link copied");
     if (button) {
-      const original = button.dataset.label ?? button.textContent ?? "Copy link";
+      const labelSpan = button.querySelector<HTMLElement>(".btn-text") ?? button;
+      const original = button.dataset.label ?? labelSpan.textContent ?? "Copy link";
       button.dataset.label = original;
-      button.textContent = "Copied";
+      labelSpan.textContent = "Copied";
       if (copyResetTimer !== null) window.clearTimeout(copyResetTimer);
       copyResetTimer = window.setTimeout(() => {
-        button.textContent = original;
+        labelSpan.textContent = original;
         copyResetTimer = null;
       }, 2000);
     }
   } else {
-    announce("Could not copy link automatically");
+    if (fallback) {
+      fallback.input.value = url;
+      fallback.wrap.classList.remove("is-hidden");
+      fallback.input.focus();
+      fallback.input.select();
+    }
+    announce("Select and copy the link below");
   }
+}
+
+function isFullscreenSupported(): boolean {
+  return typeof document.documentElement.requestFullscreen === "function" && document.fullscreenEnabled !== false;
 }
 
 function isFullscreenActive(): boolean {
@@ -165,7 +217,8 @@ function syncFullscreenClass(btn?: HTMLButtonElement | null): void {
   const active = isFullscreenActive();
   root.classList.toggle("is-fullscreen", active);
   if (btn) {
-    btn.textContent = active ? "Exit fullscreen" : "Fullscreen";
+    const labelSpan = btn.querySelector<HTMLElement>(".btn-text") ?? btn;
+    labelSpan.textContent = active ? "Exit fullscreen" : "Fullscreen";
     btn.setAttribute("aria-pressed", String(active));
   }
 }
@@ -187,17 +240,29 @@ async function toggleFullscreen(btn: HTMLButtonElement): Promise<void> {
     return;
   }
 
-  if (typeof document.documentElement.requestFullscreen === "function") {
+  if (isFullscreenSupported()) {
     try {
       await document.documentElement.requestFullscreen();
       syncFullscreenClass(btn);
       return;
     } catch {
-      // Fall through to CSS fullscreen fallback (e.g. iOS Safari or headless browser restrictions).
+      // Fall back to CSS fullscreen mode.
     }
   }
   pseudoFullscreen = true;
   syncFullscreenClass(btn);
+}
+
+function makeNavButton(label: string, iconSvg: SVGSVGElement, extraClass = "", shortcut?: string): HTMLButtonElement {
+  const btn = el("button", `nav-action ${extraClass}`.trim());
+  btn.type = "button";
+  if (shortcut) {
+    btn.setAttribute("aria-keyshortcuts", shortcut);
+    btn.title = `${label} (${shortcut.toUpperCase()})`;
+  }
+  const text = el("span", "btn-text", label);
+  btn.append(iconSvg, text);
+  return btn;
 }
 
 function buildMasthead(actions: HTMLElement[]): HTMLElement {
@@ -236,7 +301,7 @@ function buildFooter(): HTMLElement {
   ];
   items.forEach(([label, href], idx) => {
     if (idx > 0) {
-      const dot = el("span", undefined, "·");
+      const dot = el("span", "footer-dot", "·");
       dot.setAttribute("aria-hidden", "true");
       links.appendChild(dot);
     }
@@ -263,67 +328,22 @@ function appendFeedbackElements(): void {
   root.append(announcerEl, toastEl);
 }
 
-function renderPosterClock(reading: CountdownReading, config: CountdownConfig): void {
-  if (!posterRefs) return;
-  const { posterEl, clockBandEl, targetPrimaryEl, targetSecondaryEl, stampEl } = posterRefs;
+function renderPosterState(reading: CountdownReading, config: CountdownConfig, animate: boolean): void {
+  if (!posterRefs || !posterBoard) return;
+  const { posterEl, targetBadgeEl, targetPrimaryEl, targetSecondaryEl, stampEl } = posterRefs;
 
   posterEl.classList.toggle("is-concluded", reading.status === "concluded");
   posterEl.dataset.status = reading.status;
   posterEl.dataset.unit = config.unit;
 
-  if (reading.status === "today") {
-    if (posterRefs.renderedMode !== "today") {
-      posterRefs.renderedMode = "today";
-      posterRefs.valueEls.clear();
-      posterRefs.labelEls.clear();
-      const wrap = el("div", "today-stage");
-      const word = el("p", "today-word");
-      word.dataset.testid = "today-word";
-      word.append(document.createTextNode("Today"), el("span", "stop", "."));
-      wrap.appendChild(word);
-      clockBandEl.replaceChildren(wrap);
-    }
-    stampEl.classList.add("is-hidden");
-    stampEl.textContent = "";
+  posterBoard.update(reading, config, animate);
+
+  if (config.kind === "instant") {
+    targetBadgeEl.textContent = zonePlaceName(browserZone);
+    targetBadgeEl.classList.remove("is-hidden");
   } else {
-    const colClass = config.unit === "wdhms" ? "cols-5" : config.unit === "dhms" ? "cols-4" : "cols-1";
-    if (posterRefs.renderedMode !== "cells" || posterRefs.unitKey !== config.unit) {
-      posterRefs.renderedMode = "cells";
-      posterRefs.unitKey = config.unit;
-      posterRefs.valueEls.clear();
-      posterRefs.labelEls.clear();
-
-      const grid = el("div", `clock-grid ${colClass}`);
-      grid.dataset.testid = "clock-grid";
-      for (const cell of reading.cells) {
-        const cellEl = el("div", "cell");
-        cellEl.dataset.testid = `cell-${cell.key}`;
-        const valEl = el("span", "cell-value");
-        valEl.dataset.testid = `value-${cell.key}`;
-        const lblEl = el("span", "cell-label");
-        lblEl.dataset.testid = `label-${cell.key}`;
-        cellEl.append(valEl, lblEl);
-        grid.appendChild(cellEl);
-        posterRefs.valueEls.set(cell.key, valEl);
-        posterRefs.labelEls.set(cell.key, lblEl);
-      }
-      clockBandEl.replaceChildren(grid);
-    }
-
-    for (const cell of reading.cells) {
-      const valEl = posterRefs.valueEls.get(cell.key);
-      const lblEl = posterRefs.labelEls.get(cell.key);
-      if (valEl) renderDigits(valEl, cell.formatted);
-      if (lblEl && lblEl.textContent !== cell.label) lblEl.textContent = cell.label;
-    }
-
-    if (reading.stamp) {
-      stampEl.textContent = reading.stamp;
-      stampEl.classList.remove("is-hidden");
-    } else {
-      stampEl.textContent = "";
-      stampEl.classList.add("is-hidden");
-    }
+    targetBadgeEl.textContent = "";
+    targetBadgeEl.classList.add("is-hidden");
   }
 
   targetPrimaryEl.textContent = reading.targetSummary;
@@ -335,64 +355,89 @@ function renderPosterClock(reading: CountdownReading, config: CountdownConfig): 
     targetSecondaryEl.classList.add("is-hidden");
   }
 
+  if (reading.stamp && reading.status !== "today") {
+    stampEl.textContent = reading.stamp;
+    stampEl.classList.remove("is-hidden");
+  } else {
+    stampEl.textContent = "";
+    stampEl.classList.add("is-hidden");
+  }
+
+  // Announce live arrival transitions to assistive technology without showing a transient toast.
+  if (lastPosterStatus === "counting" && reading.status !== "counting") {
+    announce(reading.status === "today" ? "Today." : "Time's up.", false);
+  }
+  lastPosterStatus = reading.status;
+
   document.title = reading.tabTitle;
 }
 
-function tickPoster(): void {
-  clearTimers();
+function tickPoster(animate: boolean): void {
+  if (tickTimer !== null) {
+    window.clearTimeout(tickTimer);
+    tickTimer = null;
+  }
   if (view.kind !== "poster") return;
   const reading = readCountdown(view.config, Date.now(), browserZone);
-  renderPosterClock(reading, view.config);
+  renderPosterState(reading, view.config, animate);
   if (reading.nextTickMs !== null) {
-    tickTimer = window.setTimeout(tickPoster, reading.nextTickMs);
+    tickTimer = window.setTimeout(() => tickPoster(true), reading.nextTickMs);
   }
 }
 
 function renderPosterView(config: CountdownConfig): void {
   clearTimers();
+  cleanupBoards();
   previewRefs = null;
+  lastPosterStatus = null;
   root.classList.add("is-poster");
   root.replaceChildren();
 
-  const copyBtn = el("button", "nav-action", "Copy link");
-  copyBtn.type = "button";
+  const fallback = createCopyFallback();
+
+  const copyBtn = makeNavButton("Copy link", copyIcon(), "", "c");
   copyBtn.addEventListener("click", () => {
-    void copyShareUrl(config, copyBtn);
+    void copyShareUrl(config, copyBtn, fallback);
   });
 
-  const fullBtn = el("button", "nav-action nav-fullscreen", "Fullscreen");
-  fullBtn.type = "button";
-  fullBtn.setAttribute("aria-pressed", "false");
-  fullBtn.addEventListener("click", () => {
-    void toggleFullscreen(fullBtn);
-  });
+  let fullBtn: HTMLButtonElement | null = null;
+  if (isFullscreenSupported()) {
+    fullBtn = makeNavButton("Fullscreen", fullscreenIcon(), "nav-fullscreen", "f");
+    fullBtn.setAttribute("aria-pressed", "false");
+    fullBtn.addEventListener("click", () => {
+      if (fullBtn) void toggleFullscreen(fullBtn);
+    });
+  }
 
-  const editBtn = el("button", "nav-action", "Edit");
-  editBtn.type = "button";
+  const editBtn = makeNavButton("Edit", editIcon(), "", "e");
   editBtn.addEventListener("click", () => {
     if (isFullscreenActive()) {
       pseudoFullscreen = false;
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
       syncFullscreenClass();
     }
+    history.pushState({ mode: "edit" }, "", window.location.href);
     view = { kind: "builder", draft: configToDraft(config, browserZone), returnTo: config, notice: null };
     render();
   });
 
-  const newBtn = el("button", "nav-action", "New");
-  newBtn.type = "button";
+  const newBtn = makeNavButton("New", plusIcon());
   newBtn.addEventListener("click", () => {
     if (isFullscreenActive()) {
       pseudoFullscreen = false;
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
       syncFullscreenClass();
     }
-    history.pushState(null, "", window.location.pathname);
+    history.pushState({ mode: "new" }, "", window.location.pathname);
     view = { kind: "builder", draft: defaultBuilderDraft(Date.now(), browserZone), returnTo: null, notice: null };
     render();
   });
 
-  const masthead = buildMasthead([copyBtn, fullBtn, editBtn, newBtn]);
+  const navItems: HTMLElement[] = [copyBtn];
+  if (fullBtn) navItems.push(fullBtn);
+  navItems.push(editBtn, newBtn);
+
+  const masthead = buildMasthead(navItems);
 
   const main = el("main", "stage");
   main.id = "main";
@@ -402,7 +447,7 @@ function renderPosterView(config: CountdownConfig): void {
   poster.dataset.testid = "poster";
 
   if (config.name) {
-    const title = el("h1", "poster-event", config.name);
+    const title = el("h1", config.name.length > 34 ? "poster-event is-long" : "poster-event", config.name);
     title.dataset.testid = "event-name";
     poster.appendChild(title);
   } else {
@@ -410,22 +455,26 @@ function renderPosterView(config: CountdownConfig): void {
     poster.appendChild(srTitle);
   }
 
-  const clockBand = el("div", "clock-band");
-  clockBand.dataset.testid = "clock-band";
+  posterBoard = createSplitFlapBoard({ mini: false });
 
   const meta = el("div", "poster-meta");
   const targetLines = el("div", "target-lines");
+  const targetRow = el("div", "target-row");
+  const targetBadge = el("span", "zone-pill is-hidden");
+  targetBadge.dataset.testid = "target-badge";
   const targetPrimary = el("p", "target-primary");
   targetPrimary.dataset.testid = "target-primary";
+  targetRow.append(targetBadge, targetPrimary);
+
   const targetSecondary = el("p", "target-secondary is-hidden");
   targetSecondary.dataset.testid = "target-secondary";
-  targetLines.append(targetPrimary, targetSecondary);
+  targetLines.append(targetRow, targetSecondary);
 
   const stamp = el("span", "arrival-stamp is-hidden");
   stamp.dataset.testid = "arrival-stamp";
 
   meta.append(targetLines, stamp);
-  poster.append(clockBand, meta);
+  poster.append(posterBoard.element, meta, fallback.wrap);
   main.appendChild(poster);
 
   root.append(masthead, main, buildFooter());
@@ -433,33 +482,39 @@ function renderPosterView(config: CountdownConfig): void {
 
   posterRefs = {
     posterEl: poster,
-    clockBandEl: clockBand,
+    targetBadgeEl: targetBadge,
     targetPrimaryEl: targetPrimary,
     targetSecondaryEl: targetSecondary,
     stampEl: stamp,
-    unitKey: config.unit,
-    renderedMode: null,
-    valueEls: new Map(),
-    labelEls: new Map(),
+    fallbackWrapEl: fallback.wrap,
+    fallbackInputEl: fallback.input,
+    copyBtn,
+    fullBtn,
+    editBtn,
   };
 
   syncFullscreenClass(fullBtn);
-  tickPoster();
+  tickPoster(false);
 }
 
-function updatePreview(): void {
-  clearTimers();
-  if (view.kind !== "builder" || !previewRefs) return;
+function updatePreview(animate: boolean): void {
+  if (tickTimer !== null) {
+    window.clearTimeout(tickTimer);
+    tickTimer = null;
+  }
+  if (view.kind !== "builder" || !previewRefs || !previewBoard) return;
 
-  const { nameEl, clockEl, targetEl, secondaryEl, errorEl, openBtn, copyBtn } = previewRefs;
+  const { nameEl, targetEl, secondaryEl, stampEl, pastNoteEl, errorEl, openBtn, copyBtn } = previewRefs;
   const cfg = draftToConfig(view.draft);
 
   if (!cfg) {
-    nameEl.classList.add("is-hidden");
-    clockEl.replaceChildren();
+    nameEl.textContent = "";
+    nameEl.classList.add("is-placeholder");
     targetEl.textContent = "";
     secondaryEl.textContent = "";
     secondaryEl.classList.add("is-hidden");
+    stampEl.classList.add("is-hidden");
+    pastNoteEl.classList.add("is-hidden");
     errorEl.textContent = "Choose a valid date and time to preview your countdown.";
     errorEl.classList.remove("is-hidden");
     openBtn.disabled = true;
@@ -472,32 +527,14 @@ function updatePreview(): void {
   copyBtn.disabled = false;
 
   const reading = readCountdown(cfg, Date.now(), browserZone);
+  previewBoard.update(reading, cfg, animate);
 
   if (cfg.name) {
     nameEl.textContent = cfg.name;
-    nameEl.classList.remove("is-hidden");
+    nameEl.classList.remove("is-placeholder");
   } else {
-    nameEl.textContent = "";
-    nameEl.classList.add("is-hidden");
-  }
-
-  clockEl.replaceChildren();
-  if (reading.status === "today") {
-    const todaySpan = el("span", "preview-num");
-    todaySpan.append(document.createTextNode("TODAY"), el("span", "stop", "."));
-    clockEl.appendChild(todaySpan);
-  } else {
-    for (const cell of reading.cells) {
-      const wrap = el("span", "preview-cell");
-      const num = el("span", "preview-num");
-      renderDigits(num, cell.formatted);
-      const unit = el("span", "preview-unit", cell.label);
-      wrap.append(num, unit);
-      clockEl.appendChild(wrap);
-    }
-    if (reading.stamp) {
-      clockEl.appendChild(el("span", "arrival-stamp", reading.stamp));
-    }
+    nameEl.textContent = "Live preview";
+    nameEl.classList.add("is-placeholder");
   }
 
   targetEl.textContent = reading.targetSummary;
@@ -509,14 +546,35 @@ function updatePreview(): void {
     secondaryEl.classList.add("is-hidden");
   }
 
+  if (reading.stamp && reading.status !== "today") {
+    stampEl.textContent = reading.stamp;
+    stampEl.classList.remove("is-hidden");
+  } else {
+    stampEl.textContent = "";
+    stampEl.classList.add("is-hidden");
+  }
+
+  if (reading.status === "concluded") {
+    pastNoteEl.textContent =
+      cfg.kind === "days"
+        ? "That date has passed; this link will open at zero."
+        : "That time has passed; this link will open at zero.";
+    pastNoteEl.classList.remove("is-hidden");
+  } else {
+    pastNoteEl.textContent = "";
+    pastNoteEl.classList.add("is-hidden");
+  }
+
   if (reading.nextTickMs !== null) {
-    tickTimer = window.setTimeout(updatePreview, reading.nextTickMs);
+    tickTimer = window.setTimeout(() => updatePreview(true), reading.nextTickMs);
   }
 }
 
 function renderBuilderView(draft: BuilderDraft, returnTo: CountdownConfig | null, notice: string | null): void {
   clearTimers();
+  cleanupBoards();
   posterRefs = null;
+  lastPosterStatus = null;
   pseudoFullscreen = false;
   root.classList.remove("is-poster", "is-fullscreen");
   root.replaceChildren();
@@ -524,8 +582,7 @@ function renderBuilderView(draft: BuilderDraft, returnTo: CountdownConfig | null
 
   const actions: HTMLElement[] = [];
   if (returnTo) {
-    const backBtn = el("button", "nav-action", "Back to countdown");
-    backBtn.type = "button";
+    const backBtn = makeNavButton("Back to countdown", arrowLeftIcon());
     backBtn.addEventListener("click", () => {
       view = { kind: "poster", config: returnTo };
       render();
@@ -537,16 +594,11 @@ function renderBuilderView(draft: BuilderDraft, returnTo: CountdownConfig | null
   const main = el("main", "builder-main");
   main.id = "main";
 
+  const intro = el("div", "builder-intro");
   const h1 = el("h1", "page-title");
   h1.append(document.createTextNode("Until"), el("span", "stop", "."));
-
-  const lede = el(
-    "p",
-    "lede",
-    "Set a date, pick the units, share the link. Everything stays in the URL, with no cookies and nothing stored.",
-  );
-
-  main.append(h1, lede);
+  const lede = el("p", "lede", "Set a date, pick the units, share the link.");
+  intro.append(h1, lede);
 
   if (notice) {
     const noticeBox = el("div", "notice");
@@ -555,30 +607,53 @@ function renderBuilderView(draft: BuilderDraft, returnTo: CountdownConfig | null
     const textWrap = el("span");
     textWrap.append(el("span", "notice-tag", "Note"), document.createTextNode(`${notice} Start a fresh countdown below.`));
     noticeBox.appendChild(textWrap);
-    main.appendChild(noticeBox);
+    intro.appendChild(noticeBox);
   }
 
+  const bench = el("div", "builder-bench");
+
+  // Left column: compact, aligned bench controls
   const form = el("form", "builder-form");
+  form.id = "builder-form";
   form.noValidate = true;
 
-  // 1. Event name
+  // 1. Event name (compact 24rem column width + subtle counter at >=75 chars)
   const nameGroup = el("div", "field-group");
+  const nameLabelRow = el("div", "field-label-row");
   const nameLabel = el("label", "field-label");
   nameLabel.htmlFor = "event-name";
   nameLabel.append(document.createTextNode("Event name"), el("span", "field-optional", "Optional"));
-  const nameInput = el("input", "input");
+  const charCounter = el("span", "char-counter is-hidden");
+  charCounter.setAttribute("aria-live", "polite");
+  nameLabelRow.append(nameLabel, charCounter);
+
+  const nameInput = el("input", "input input-name");
   nameInput.id = "event-name";
   nameInput.name = "name";
   nameInput.type = "text";
   nameInput.maxLength = MAX_NAME_LENGTH;
-  nameInput.placeholder = "e.g. Summer holiday, New Year";
+  nameInput.placeholder = "e.g. Christmas drinks, Summer holiday";
   nameInput.autocomplete = "off";
   nameInput.value = draft.name;
+
+  function syncCharCounter(): void {
+    const len = nameInput.value.length;
+    if (len >= 75) {
+      charCounter.textContent = `${len} / ${MAX_NAME_LENGTH}`;
+      charCounter.classList.remove("is-hidden");
+    } else {
+      charCounter.textContent = "";
+      charCounter.classList.add("is-hidden");
+    }
+  }
+  syncCharCounter();
+
   nameInput.addEventListener("input", () => {
     draft.name = nameInput.value;
-    updatePreview();
+    syncCharCounter();
+    updatePreview(false);
   });
-  nameGroup.append(nameLabel, nameInput);
+  nameGroup.append(nameLabelRow, nameInput);
 
   // 2. Display format
   const formatSet = el("fieldset", "fieldset");
@@ -602,202 +677,102 @@ function renderBuilderView(draft: BuilderDraft, returnTo: CountdownConfig | null
   }
   formatSet.append(formatLegend, pillsWrap);
 
-  // 3. When it concludes
-  const whenWrap = el("div", "field-group");
-  const whenLabel = el("span", "field-label", "When the countdown concludes");
-  const whenGrid = el("div", draft.unit === "d" ? "when-grid days-only" : "when-grid");
+  // 3. When it concludes: fieldset with aligned intrinsic-width bench pickers
+  const whenSet = el("fieldset", "fieldset");
+  const whenLegend = el("legend", "field-label", "When it concludes");
 
-  // Date input
-  const dateGroup = el("div", "field-group");
-  const dateLabel = el("label", "field-sublabel", "Date");
-  dateLabel.htmlFor = "target-date";
-  const dateInput = el("input", "input");
-  dateInput.id = "target-date";
-  dateInput.name = "date";
-  dateInput.type = "date";
-  dateInput.required = true;
-  dateInput.value = draft.date;
-  dateInput.addEventListener("input", () => {
-    draft.date = dateInput.value;
-    updatePreview();
-  });
-  dateGroup.append(dateLabel, dateInput);
+  const whenRow = el("div", "when-cluster");
 
-  // Time input
-  const timeGroup = el("div", "field-group");
-  const timeLabel = el("label", "field-sublabel", "Time");
-  timeLabel.htmlFor = "target-time";
-  const timeInput = el("input", "input");
-  timeInput.id = "target-time";
-  timeInput.name = "time";
-  timeInput.type = "time";
-  timeInput.step = "60";
-  timeInput.value = draft.time;
-  timeInput.addEventListener("input", () => {
-    draft.time = timeInput.value;
-    draft.seconds = 0;
-    updatePreview();
-  });
-  timeGroup.append(timeLabel, timeInput);
+  const getSampleMs = (): number => {
+    const cfg = draftToConfig(draft);
+    return cfg && cfg.kind === "instant" ? cfg.targetMs : Date.now();
+  };
 
-  // Searchable IANA time zone combobox
-  const zoneGroup = el("div", "field-group zone-group");
-  const zoneLabel = el("label", "field-sublabel", "Time zone");
-  zoneLabel.htmlFor = "target-zone";
-  const zoneBox = el("div", "zone-box");
-  const zoneInput = el("input", "input");
-  zoneInput.id = "target-zone";
-  zoneInput.type = "text";
-  zoneInput.autocomplete = "off";
-  zoneInput.spellcheck = false;
-  zoneInput.setAttribute("role", "combobox");
-  zoneInput.setAttribute("aria-autocomplete", "list");
-  zoneInput.setAttribute("aria-expanded", "false");
-  zoneInput.setAttribute("aria-controls", "zone-listbox");
-  zoneInput.value = formatZoneChoice(draft.zone);
-
-  const zoneList = el("ul", "zone-list is-hidden");
-  zoneList.id = "zone-listbox";
-  zoneList.setAttribute("role", "listbox");
-
+  let zonePicker: ZonePickerController | null = null;
   const zoneMeta = el("p", "zone-meta");
   zoneMeta.dataset.testid = "zone-meta";
 
-  let zoneMatches: ZoneOption[] = [];
-  let activeZoneIndex = 0;
-
   function refreshZoneMeta(): void {
     const canon = canonicalZone(draft.zone);
-    const cfg = draftToConfig(draft);
-    const sampleMs = cfg && cfg.kind === "instant" ? cfg.targetMs : Date.now();
+    const sampleMs = getSampleMs();
     const off = formatUtcOffset(offsetMin(canon, sampleMs));
     zoneMeta.textContent = `${canon} · ${off}`;
+    zonePicker?.setValue(canon, sampleMs);
   }
 
-  function closeZoneList(restoreText: boolean): void {
-    zoneList.classList.add("is-hidden");
-    zoneInput.setAttribute("aria-expanded", "false");
-    zoneInput.removeAttribute("aria-activedescendant");
-    if (restoreText) {
-      zoneInput.value = formatZoneChoice(draft.zone);
-    }
-  }
+  // Date + Time paired row
+  const dateTimeRow = el("div", "date-time-row");
 
-  function selectZone(option: ZoneOption): void {
-    draft.zone = canonicalZone(option.zone);
-    zoneInput.value = formatZoneChoice(draft.zone);
-    closeZoneList(false);
-    refreshZoneMeta();
-    updatePreview();
-  }
-
-  function renderZoneResults(query: string): void {
-    zoneList.replaceChildren();
-    const trimmed = query.trim();
-
-    if (!trimmed) {
-      closeZoneList(false);
-      return;
-    }
-
-    if (isAbbreviation(trimmed)) {
-      const li = el(
-        "li",
-        "zone-empty",
-        `Search by city or time zone name; abbreviations like ${trimmed} are ambiguous.`,
-      );
-      li.setAttribute("role", "option");
-      li.setAttribute("aria-disabled", "true");
-      zoneList.appendChild(li);
-      zoneList.classList.remove("is-hidden");
-      zoneInput.setAttribute("aria-expanded", "true");
-      zoneMatches = [];
-      return;
-    }
-
-    zoneMatches = searchZones(trimmed, 8);
-    activeZoneIndex = 0;
-
-    if (zoneMatches.length === 0) {
-      const li = el("li", "zone-empty", "No matching city or IANA time zone. Try a nearby city.");
-      li.setAttribute("role", "option");
-      li.setAttribute("aria-disabled", "true");
-      zoneList.appendChild(li);
-      zoneList.classList.remove("is-hidden");
-      zoneInput.setAttribute("aria-expanded", "true");
-      return;
-    }
-
-    zoneMatches.forEach((opt, idx) => {
-      const li = el("li", "zone-option");
-      li.id = `zone-opt-${idx}`;
-      li.setAttribute("role", "option");
-      li.setAttribute("aria-selected", String(idx === activeZoneIndex));
-      li.append(el("span", undefined, opt.label), el("span", "zone-option-detail", opt.detail));
-      li.addEventListener("mousedown", (ev) => {
-        ev.preventDefault();
-        selectZone(opt);
-      });
-      zoneList.appendChild(li);
-    });
-
-    zoneList.classList.remove("is-hidden");
-    zoneInput.setAttribute("aria-expanded", "true");
-    zoneInput.setAttribute("aria-activedescendant", "zone-opt-0");
-  }
-
-  function highlightZoneOption(nextIdx: number): void {
-    if (zoneMatches.length === 0) return;
-    activeZoneIndex = (nextIdx + zoneMatches.length) % zoneMatches.length;
-    Array.from(zoneList.children).forEach((child, idx) => {
-      child.setAttribute("aria-selected", String(idx === activeZoneIndex));
-    });
-    const active = document.getElementById(`zone-opt-${activeZoneIndex}`);
-    if (active) {
-      zoneInput.setAttribute("aria-activedescendant", active.id);
-      active.scrollIntoView({ block: "nearest" });
-    }
-  }
-
-  zoneInput.addEventListener("focus", () => {
-    zoneInput.select();
+  const dateGroup = el("div", "picker-field");
+  const dateLabel = el("span", "field-sublabel", "Date");
+  dateLabel.id = "target-date-label";
+  const datePicker = createDatePicker({
+    id: "target-date",
+    labelId: "target-date-label",
+    initial: draft.date,
+    browserZone,
+    onChange(iso) {
+      draft.date = iso;
+      refreshZoneMeta();
+      updatePreview(true);
+    },
   });
+  dateGroup.append(dateLabel, datePicker.element);
 
-  zoneInput.addEventListener("input", () => {
-    renderZoneResults(zoneInput.value);
+  const timeGroup = el("div", "picker-field");
+  const timeLabel = el("span", "field-sublabel", "Time");
+  timeLabel.id = "target-time-label";
+  const timePicker = createTimePicker({
+    id: "target-time",
+    labelId: "target-time-label",
+    initial: draft.time,
+    onChange(hhmm) {
+      draft.time = hhmm;
+      draft.seconds = 0;
+      refreshZoneMeta();
+      updatePreview(true);
+    },
   });
+  timeGroup.append(timeLabel, timePicker.element);
 
-  zoneInput.addEventListener("keydown", (ev) => {
-    if (zoneList.classList.contains("is-hidden")) return;
-    if (ev.key === "ArrowDown") {
-      ev.preventDefault();
-      highlightZoneOption(activeZoneIndex + 1);
-    } else if (ev.key === "ArrowUp") {
-      ev.preventDefault();
-      highlightZoneOption(activeZoneIndex - 1);
-    } else if (ev.key === "Enter") {
-      if (zoneMatches[activeZoneIndex]) {
-        ev.preventDefault();
-        selectZone(zoneMatches[activeZoneIndex]);
-      }
-    } else if (ev.key === "Escape") {
-      ev.preventDefault();
-      closeZoneList(true);
-    }
+  dateTimeRow.append(dateGroup, timeGroup);
+
+  // Browsable & searchable IANA time zone picker
+  const zoneGroup = el("div", "picker-field picker-field-zone");
+  const zoneLabel = el("span", "field-sublabel", "Time zone");
+  zoneLabel.id = "target-zone-label";
+  zonePicker = createZonePicker({
+    id: "target-zone",
+    labelId: "target-zone-label",
+    initialZone: draft.zone,
+    browserZone,
+    getSampleMs,
+    onChange(nextZone) {
+      draft.zone = nextZone;
+      refreshZoneMeta();
+      updatePreview(true);
+    },
   });
+  const zoneHint = el("p", "field-hint", "Recipients see this moment in their own time zone.");
+  zoneGroup.append(zoneLabel, zonePicker.element, zoneMeta, zoneHint);
 
-  zoneInput.addEventListener("blur", () => {
-    window.setTimeout(() => closeZoneList(true), 120);
-  });
+  const daysHint = el(
+    "p",
+    "field-hint is-hidden",
+    "Counts calendar days to midnight in each viewer's local time zone.",
+  );
+  daysHint.dataset.testid = "days-hint";
 
-  zoneBox.append(zoneInput, zoneList);
-  zoneGroup.append(zoneLabel, zoneBox, zoneMeta);
+  const pastNote = el("p", "past-note is-hidden");
+  pastNote.setAttribute("role", "status");
+  pastNote.dataset.testid = "past-note";
 
   function syncUnitVisibility(): void {
     const daysOnly = draft.unit === "d";
-    whenGrid.classList.toggle("days-only", daysOnly);
+    dateTimeRow.classList.toggle("is-days-only", daysOnly);
     timeGroup.classList.toggle("is-hidden", daysOnly);
     zoneGroup.classList.toggle("is-hidden", daysOnly);
+    daysHint.classList.toggle("is-hidden", !daysOnly);
     if (!daysOnly) refreshZoneMeta();
   }
 
@@ -806,40 +781,47 @@ function renderBuilderView(draft: BuilderDraft, returnTo: CountdownConfig | null
       if (!radio.checked) return;
       draft.unit = radio.value as UnitFormat;
       syncUnitVisibility();
-      updatePreview();
+      updatePreview(false);
     });
   }
 
-  whenGrid.append(dateGroup, timeGroup, zoneGroup);
-  whenWrap.append(whenLabel, whenGrid);
+  whenRow.append(dateTimeRow, zoneGroup, daysHint, pastNote);
+  whenSet.append(whenLegend, whenRow);
 
-  // 4. Live preview strip
-  const previewPanel = el("section", "preview-panel");
-  previewPanel.setAttribute("aria-label", "Live countdown preview");
-  previewPanel.dataset.testid = "preview-panel";
+  form.append(nameGroup, formatSet, whenSet);
 
-  const previewHeader = el("div", "preview-header");
-  previewHeader.appendChild(el("span", "preview-kicker", "Preview"));
-  const previewName = el("p", "preview-name is-hidden");
+  // Right column: live miniature split-flap clock stage + primary actions
+  const previewStage = el("section", "preview-stage");
+  previewStage.setAttribute("aria-label", "Live countdown preview");
+  previewStage.dataset.testid = "preview-panel";
+
+  const previewTop = el("div", "preview-top");
+  const previewName = el("p", "preview-name is-placeholder", "Live preview");
   previewName.dataset.testid = "preview-name";
-  const previewClock = el("div", "preview-clock");
-  previewClock.dataset.testid = "preview-clock";
+  const previewStamp = el("span", "arrival-stamp is-hidden");
+  previewTop.append(previewName, previewStamp);
+
+  previewBoard = createSplitFlapBoard({ mini: true });
+
   const previewTarget = el("p", "preview-target");
   previewTarget.dataset.testid = "preview-target";
   const previewSecondary = el("p", "preview-secondary is-hidden");
   const previewError = el("p", "preview-error is-hidden");
+  previewError.setAttribute("role", "alert");
 
-  previewPanel.append(previewHeader, previewName, previewClock, previewTarget, previewSecondary, previewError);
+  const fallback = createCopyFallback();
 
-  // 5. Actions
   const actionsRow = el("div", "actions-row");
-  const openBtn = el("button", "btn-primary", "Open countdown");
+  const openBtn = el("button", "btn-primary", returnTo ? "Update countdown" : "Open countdown");
   openBtn.type = "submit";
-  const copyBtn = el("button", "btn-secondary", "Copy link");
+  openBtn.setAttribute("form", "builder-form");
+
+  const copyBtn = el("button", "btn-secondary");
   copyBtn.type = "button";
+  copyBtn.append(copyIcon(), el("span", "btn-text", "Copy link"));
   copyBtn.addEventListener("click", () => {
     const cfg = draftToConfig(draft);
-    if (cfg) void copyShareUrl(cfg, copyBtn);
+    if (cfg) void copyShareUrl(cfg, copyBtn, fallback);
   });
   actionsRow.append(openBtn, copyBtn);
 
@@ -848,29 +830,42 @@ function renderBuilderView(draft: BuilderDraft, returnTo: CountdownConfig | null
     const cfg = draftToConfig(draft);
     if (!cfg) return;
     const hash = encodeHash(cfg);
-    history.pushState(null, "", `${window.location.pathname}${hash}`);
+    history.pushState({ mode: "poster" }, "", `${window.location.pathname}${hash}`);
     view = { kind: "poster", config: cfg };
     render();
   });
 
-  form.append(nameGroup, formatSet, whenWrap, previewPanel, actionsRow);
-  main.appendChild(form);
+  previewStage.append(
+    previewTop,
+    previewBoard.element,
+    previewTarget,
+    previewSecondary,
+    previewError,
+    actionsRow,
+    fallback.wrap,
+  );
+
+  bench.append(form, previewStage);
+  main.append(intro, bench);
 
   root.append(masthead, main, buildFooter());
   appendFeedbackElements();
 
   previewRefs = {
     nameEl: previewName,
-    clockEl: previewClock,
     targetEl: previewTarget,
     secondaryEl: previewSecondary,
+    stampEl: previewStamp,
+    pastNoteEl: pastNote,
     errorEl: previewError,
     openBtn,
     copyBtn,
+    fallbackWrapEl: fallback.wrap,
+    fallbackInputEl: fallback.input,
   };
 
   syncUnitVisibility();
-  updatePreview();
+  updatePreview(false);
 }
 
 function render(): void {
@@ -904,12 +899,28 @@ function syncFromLocation(): void {
 }
 
 window.addEventListener("hashchange", syncFromLocation);
-window.addEventListener("popstate", syncFromLocation);
+window.addEventListener("popstate", (ev) => {
+  const state = ev.state as { mode?: string } | null;
+  if (state?.mode === "edit") {
+    const parsed = decodeHash(window.location.hash);
+    if (parsed.kind === "valid") {
+      view = {
+        kind: "builder",
+        draft: configToDraft(parsed.config, browserZone),
+        returnTo: parsed.config,
+        notice: null,
+      };
+      render();
+      return;
+    }
+  }
+  syncFromLocation();
+});
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
-  if (view.kind === "poster") tickPoster();
-  else updatePreview();
+  if (view.kind === "poster") tickPoster(false);
+  else updatePreview(false);
 });
 
 document.addEventListener("fullscreenchange", () => {
@@ -922,6 +933,25 @@ document.addEventListener("keydown", (ev) => {
     pseudoFullscreen = false;
     const fullBtn = root.querySelector<HTMLButtonElement>(".nav-fullscreen");
     syncFullscreenClass(fullBtn);
+    return;
+  }
+
+  // Single-key poster shortcuts when not typing in a field or holding modifiers.
+  if (view.kind !== "poster" || !posterRefs) return;
+  if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  const tag = (ev.target as HTMLElement | null)?.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+  const key = ev.key.toLowerCase();
+  if (key === "c") {
+    ev.preventDefault();
+    posterRefs.copyBtn.click();
+  } else if (key === "f" && posterRefs.fullBtn) {
+    ev.preventDefault();
+    posterRefs.fullBtn.click();
+  } else if (key === "e") {
+    ev.preventDefault();
+    posterRefs.editBtn.click();
   }
 });
 

@@ -6,10 +6,13 @@ Until, a Glorious Works countdown maker and poster at `https://glorious.works/un
 
 ## Key files
 - `docs/spec.md`: public specification and acceptance test cases.
+- `PRODUCT.md`, `DESIGN.md`, `.impeccable/`: Impeccable product brief, Signal Split-Flap design system specification, and surface direction contract (local audit/critique runs stay gitignored in `.impeccable/`).
 - `src/lib/zones.ts`, `src/data/cities.json`: IANA zone validation, canonical zone mapping (handling legacy V8 names such as `Asia/Calcutta` -> `Asia/Kolkata`), city/zone search, and abbreviation rejection.
 - `src/lib/countdown.ts`: instant countdown maths (ceiling seconds, drift-free next-tick scheduling, permanent clamp at zero) and `Just Days` civil calendar maths across DST boundaries.
 - `src/lib/hash.ts`: URL fragment encoder/decoder (`#t=...&z=...&n=...&u=...`), always terminating on `u=<unit>` so chat auto-linkers never clip trailing punctuation.
-- `src/main.ts`, `src/styles.css`, `index.html`: Signal poster and builder UI.
+- `src/ui/splitFlap.ts`: mechanical 3D split-flap board renderer (full poster and miniature live builder preview) with batched layout flush, dynamic `.is-wide`/`.is-xwide` drum scaling, and `prefers-reduced-motion` support.
+- `src/ui/pickers.ts`, `src/ui/icons.ts`: bespoke viewport-aware Date, mechanical Time, and browsable/searchable Time Zone pickers with roving-tabindex keyboard navigation and mobile `<640px` bottom sheets.
+- `src/main.ts`, `src/styles.css`, `index.html`: Signal poster and compact 24rem bench builder UI.
 - `public/.htaccess`: strict static CSP (`script-src 'self'; style-src 'self'`, zero `'unsafe-inline'`, GoatCounter pixel only).
 - `public/sunburst.svg`, `public/favicon.*`, `public/apple-touch-icon.png`: copies of the brand masters in `glorious-works/brand`. Never edit them here; change the master there and recopy.
 - `src/assets/fonts/*.woff2`, `public/OFL-*.txt`: self-hosted League Gothic, Barlow, and Barlow Condensed fonts copied from `glorious-works/site`.
@@ -19,7 +22,8 @@ Until, a Glorious Works countdown maker and poster at `https://glorious.works/un
 ## Conventions and gotchas
 - Public repo: no personal names, employer references, or private dates in defaults, fixtures, or commit history.
 - Zero storage invariant: never write to `document.cookie`, `localStorage`, or `sessionStorage`. Everything lives in the URL fragment.
-- Static HTML invariant: `out/index.html` holds no build-time dates, no inline `<script>`, and no inline `<style>`.
+- Static HTML invariant: `out/index.html` holds no build-time dates, no inline `<script>`, and no inline `<style>`. Never set `element.style.*` in JS; use CSS classes (`.is-above`, `.is-align-right`, `.is-wide`, `.is-xwide`) so `style-src 'self'` CSP remains strict.
+- Design system hygiene: keep `src/styles.css` aligned with `DESIGN.md` tokens (`impeccable detect --json index.html src` should return `[]`).
 - Date rules: all instant arithmetic runs in epoch milliseconds; `Just Days` uses civil calendar dates (`Date.UTC` year/month/day diff) so 23- and 25-hour DST days never miscount. Ambiguous zone abbreviations are displayed for clarity, never accepted as search input.
 - Commits are authored as `Glorious Works <hello@glorious.works>`, set in this repo's git config. Merge PRs locally with `git merge --ff-only` on `main`, never GitHub's merge button.
 - Push using `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push`.

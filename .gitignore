@@ -1,3 +1,6 @@
+.claude/
+.impeccable/hook.cache.json
+.impeccable/live/
 node_modules/
 out/
 playwright-report/

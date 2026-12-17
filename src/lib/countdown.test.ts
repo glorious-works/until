@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  addCalendarMonths,
   civilDayDiff,
   configToDraft,
   defaultBuilderDraft,
@@ -25,6 +26,12 @@ describe("countdown date validation and civil day math", () => {
   it("computes exact civil day differences across DST 23-hour and 25-hour boundaries", () => {
     expect(civilDayDiff({ year: 2027, month: 3, day: 27 }, { year: 2027, month: 3, day: 29 })).toBe(2);
     expect(civilDayDiff({ year: 2027, month: 10, day: 30 }, { year: 2027, month: 11, day: 1 })).toBe(2);
+  });
+
+  it("adds whole calendar months cleanly with end-of-month clamping", () => {
+    expect(addCalendarMonths({ year: 2026, month: 12, day: 17 }, 1)).toEqual({ year: 2027, month: 1, day: 17 });
+    expect(addCalendarMonths({ year: 2027, month: 1, day: 31 }, 1)).toEqual({ year: 2027, month: 2, day: 28 });
+    expect(addCalendarMonths({ year: 2028, month: 1, day: 31 }, 1)).toEqual({ year: 2028, month: 2, day: 29 });
   });
 });
 

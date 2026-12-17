@@ -76,6 +76,25 @@ const MONTHS = [
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
+export const MAX_NAME_LENGTH = 100;
+
+export function sanitiseName(raw: string): string {
+  return raw
+    .replace(/[\u0000-\u001F\u007F]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_NAME_LENGTH);
+}
+
+/** Add whole calendar months, clamping to the target month's last valid day (e.g. 31 Jan + 1m -> 28 Feb). */
+export function addCalendarMonths(d: CivilDate, months: number): CivilDate {
+  const totalMonths = d.year * 12 + (d.month - 1) + months;
+  const year = Math.floor(totalMonths / 12);
+  const month = ((totalMonths % 12) + 12) % 12 + 1;
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return { year, month, day: Math.min(d.day, lastDay) };
+}
+
 export function isValidCivilDate(year: number, month: number, day: number): boolean {
   if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
   if (year < 1970 || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31) return false;
@@ -355,7 +374,7 @@ export function configToDraft(config: CountdownConfig, browserZone: string): Bui
 export function draftToConfig(draft: BuilderDraft): CountdownConfig | null {
   const date = parseCivilDate(draft.date);
   if (!date) return null;
-  const name = draft.name.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);
+  const name = sanitiseName(draft.name);
 
   if (draft.unit === "d") {
     return { kind: "days", unit: "d", date, name };
