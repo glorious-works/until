@@ -58,8 +58,10 @@
   --sheen-hover: color-mix(in srgb, var(--cream) 20%, transparent);
   --shade-bottom: color-mix(in srgb, var(--chassis-seam) 28%, transparent);
   --backdrop: color-mix(in srgb, var(--chassis-seam) 44%, transparent);
+  --rule-plaque: color-mix(in srgb, var(--ink) 26%, transparent);
   --shadow-chassis: 0 14px 32px color-mix(in srgb, var(--chassis) 24%, transparent);
   --shadow-chassis-mini: 0 10px 24px color-mix(in srgb, var(--chassis) 18%, transparent);
+  --shadow-plaque: 0 8px 20px color-mix(in srgb, var(--chassis) 16%, transparent);
   --shadow-popover: 0 12px 28px color-mix(in srgb, var(--chassis) 22%, transparent);
   --shadow-card: 0 3px 8px color-mix(in srgb, var(--chassis-seam) 38%, transparent);
 
@@ -682,23 +684,51 @@ body {
   max-width: 72rem;
 }
 
+.poster-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 2.4vw, 28px);
+  width: 100%;
+  margin: 0 0 clamp(18px, 2.8vh, 28px);
+}
+
+.poster-header::before,
+.poster-header::after {
+  content: "";
+  flex: 1 1 24px;
+  max-width: 112px;
+  height: 2px;
+  background: var(--rule-plaque);
+}
+
 .poster-event {
-  margin: 0 0 clamp(16px, 2.6vh, 26px);
+  margin: 0;
+  padding: 16px clamp(26px, 4.4vw, 50px) 12px;
+  background: var(--cream);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 6px 0 var(--cobalt),
+    inset 0 -2px 0 var(--paper),
+    var(--shadow-plaque);
   font-family: var(--display);
   font-weight: 400;
   font-size: var(--text-poster-event);
-  line-height: 0.92;
-  letter-spacing: 0.01em;
+  line-height: 0.94;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   text-align: center;
   text-wrap: balance;
   overflow-wrap: anywhere;
-  max-width: 24ch;
+  max-width: min(100%, 26ch);
 }
 
 .poster-event.is-long {
   font-size: var(--text-poster-event-long);
-  max-width: 34ch;
+  max-width: min(100%, 42ch);
+  padding: 16px clamp(22px, 3.4vw, 38px) 12px;
 }
 
 .poster-meta {
@@ -1383,6 +1413,15 @@ body {
 }
 
 @media (max-width: 520px) {
+  .poster-header::before,
+  .poster-header::after {
+    display: none;
+  }
+
+  .poster-event {
+    padding: 13px 20px 9px;
+  }
+
   .sunburst {
     width: 30px;
     height: 30px;
@@ -1452,7 +1491,8 @@ body {
   }
 
   .flap-card,
-  .flap-board {
+  .flap-board,
+  .poster-event {
     border: 2px solid CanvasText;
   }
 }

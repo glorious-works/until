@@ -447,9 +447,11 @@ function renderPosterView(config: CountdownConfig): void {
   poster.dataset.testid = "poster";
 
   if (config.name) {
+    const header = el("div", "poster-header");
     const title = el("h1", config.name.length > 34 ? "poster-event is-long" : "poster-event", config.name);
     title.dataset.testid = "event-name";
-    poster.appendChild(title);
+    header.appendChild(title);
+    poster.appendChild(header);
   } else {
     const srTitle = el("h1", "sr-only", "Until countdown");
     poster.appendChild(srTitle);

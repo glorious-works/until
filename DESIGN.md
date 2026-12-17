@@ -210,7 +210,7 @@ A five-role Signal Bench palette calibrated for WCAG 2.2 AA/AAA legibility on bo
 
 ### Hierarchy
 - **Flap Digit** (League Gothic 400, `clamp(4.8rem, 10.6vw, 9.8rem)`, line-height 1): Monumental Cream numerals split across each individual card seam; scales automatically via `.is-wide` and `.is-xwide` for 100+ day and 4-digit horizons.
-- **Poster Event** (League Gothic 400, `clamp(2.4rem, 5.5vw, 4.4rem)`, uppercase, line-height 0.92): Event title centred above the mechanical chassis; steps down via `.is-long` above 34 characters.
+- **Poster Event** (League Gothic 400, `clamp(2.4rem, 5.5vw, 4.4rem)`, uppercase, line-height 0.94, letter-spacing `0.03em`): Event title set inside a Cream enamel destination plaque (`2px` Ink border, `6px` radius, `6px` inset Deep Cobalt header stripe, flanking precision Ink drafting rules on desktop) centred above the mechanical chassis; steps down via `.is-long` above 34 characters.
 - **Page Title** (League Gothic 400, `clamp(3.5rem, 6.5vw, 5.25rem)`, uppercase, line-height 0.86): Builder heading `UNTIL.` with its Tomato stop.
 - **Status & Bay Labels** (Barlow Condensed 500, `0.8125rem`–`0.95rem`, uppercase, `0.11em`–`0.16em` tracking): Unit bay plates (`WEEKS`, `DAYS`, `HOURS`, `MINUTES`, `SECONDS`), masthead actions, and picker sublabels.
 - **Body & Controls** (Barlow 400 / 600, `0.8125rem`–`1.0625rem`): Lede, picker triggers, format pills, popover options, hints, and footer.
