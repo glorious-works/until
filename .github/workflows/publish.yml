@@ -1,0 +1,66 @@
+name: Publish
+
+# Builds the static export and deploys it to SiteGround at glorious.works/until/.
+# Runs on every push to main, so main is what is live, and by hand from the Actions tab.
+# The site repo (glorious-works/site) lists /until/ in its deploy-exclude.txt, so the
+# site's own rsync --delete leaves this folder alone.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+      - name: Deploy to SiteGround
+        env:
+          SG_USER: ${{ secrets.SG_USER }}
+          SG_HOST: ${{ secrets.SG_HOST }}
+          SG_PORT: ${{ secrets.SG_PORT }}
+          SG_PATH: ${{ secrets.SG_PATH }}
+          SG_DEPLOY_KEY: ${{ secrets.SG_DEPLOY_KEY }}
+          SG_KNOWN_HOSTS: ${{ secrets.SG_KNOWN_HOSTS }}
+        run: |
+          for v in SG_USER SG_HOST SG_PORT SG_PATH SG_DEPLOY_KEY SG_KNOWN_HOSTS; do
+            if [ -z "${!v}" ]; then echo "::error::Secret $v is not set on this repository; nothing was deployed."; exit 1; fi
+          done
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SG_DEPLOY_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$SG_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy ~/.ssh/known_hosts
+          SSH="ssh -p $SG_PORT -i $HOME/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          rsync -rlcz --delete --itemize-changes \
+            -e "$SSH" out/ "$SG_USER@$SG_HOST:${SG_PATH%/}/until/" | tee "$RUNNER_TEMP/rsync.log"
+          if [ -s "$RUNNER_TEMP/rsync.log" ]; then
+            echo "Changes deployed; flushing the SiteGround cache."
+            $SSH "$SG_USER@$SG_HOST" 'site-tools-client domain-all update id=1 flush_cache=1'
+          else
+            echo "Nothing new to publish."
+          fi
+
+      - name: Check the live page
+        run: |
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' https://glorious.works/until/)
+            echo "glorious.works/until/ answered $code"
+            [ "$code" = 200 ] && exit 0
+            [ "$code" = 202 ] || exit 1
+            sleep 10
+          done
+          echo "::warning::SiteGround kept answering 202, its bot check, so the live page could not be confirmed. Open https://glorious.works/until/ to check."
