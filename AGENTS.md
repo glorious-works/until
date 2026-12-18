@@ -14,7 +14,7 @@ Until, a Glorious Works countdown maker and poster at `https://glorious.works/un
 - `src/ui/icons.ts`: Until masthead and poster SVG icons built on `@glorious-works/signal-ui/icons`.
 - `src/main.ts`, `src/styles.css`, `index.html`: Signal poster and compact 24rem bench builder UI.
 - `public/.htaccess`: strict static CSP (`script-src 'self'; style-src 'self'`, zero `'unsafe-inline'`, GoatCounter pixel only).
-- `public/sunburst.svg`, `public/favicon.*`, `public/apple-touch-icon.png`: copies of the brand masters in `glorious-works/brand`. Never edit them here; change the master there and recopy.
+- `public/sunburst.svg` (the Glorious Works mark), `public/favicon.*` and `public/apple-touch-icon.png` (Until's own icon, from `logo/until/`): copies of the brand masters in `glorious-works/brand`. Never edit them here; change the master there, recopy, and raise the `?v=` on the icon links in `index.html` and `public/manifest.webmanifest`, since browsers keep them for a year.
 - `src/assets/fonts/*.woff2`, `public/OFL-*.txt`: self-hosted League Gothic, Barlow, and Barlow Condensed fonts copied from `glorious-works/site`.
 - `e2e/until.spec.ts`, `e2e/serve.mjs`, `playwright.config.ts`: cross-zone Playwright tests (`Europe/London`, `America/Chicago`, `Australia/Sydney`) against the built export in `out/`.
 - `.github/workflows/ci.yml` (`check` job) and `.github/workflows/publish.yml` (deploys `out/` to `SG_PATH/until/` on SiteGround).

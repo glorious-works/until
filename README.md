@@ -44,4 +44,4 @@ npm run serve
 
 ## Credits and licence
 
-Code is licensed under the [MIT Licence](LICENSE). Self-hosted fonts (League Gothic, Barlow, and Barlow Condensed) are distributed under the SIL Open Font Licence (see `public/OFL-league-gothic.txt` and `public/OFL-barlow.txt`). The Glorious Works sunburst mark and favicons come from `glorious-works/brand`.
+Code is licensed under the [MIT Licence](LICENSE). Self-hosted fonts (League Gothic, Barlow, and Barlow Condensed) are distributed under the SIL Open Font Licence (see `public/OFL-league-gothic.txt` and `public/OFL-barlow.txt`). The Glorious Works sunburst mark and Until's icon come from `glorious-works/brand`.
