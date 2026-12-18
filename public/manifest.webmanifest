@@ -1,0 +1,15 @@
+{
+  "id": "/until/",
+  "name": "Until",
+  "short_name": "Until",
+  "description": "A mechanical split-flap countdown to any date and time, kept in its link.",
+  "start_url": "/until/",
+  "scope": "/until/",
+  "display": "standalone",
+  "background_color": "#FFF8E7",
+  "theme_color": "#FEC94E",
+  "icons": [
+    { "src": "/until/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/until/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}
