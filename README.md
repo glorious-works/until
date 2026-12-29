@@ -1,6 +1,8 @@
 # Until
 
-A custom countdown maker and poster in the Glorious Works Signal design language, served as static files at [glorious.works/until/](https://glorious.works/until/).
+A custom countdown maker and poster in the Glorious Works Signal design language, served as static files at [glorious.works/until/](https://glorious.works/until/) ([about](https://glorious.works/try/until/)).
+
+![Until mechanical split-flap countdown poster in Signal Yellow, Deep Cobalt and Tomato](docs/preview.webp)
 
 Everything lives in the URL fragment (`#...`). There are no cookies, no browser storage, no accounts, and no server storage.
 
@@ -44,4 +46,6 @@ npm run serve
 
 ## Credits and licence
 
-Code is licensed under the [MIT Licence](LICENSE). Self-hosted fonts (League Gothic, Barlow, and Barlow Condensed) are distributed under the SIL Open Font Licence (see `public/OFL-league-gothic.txt` and `public/OFL-barlow.txt`). The Glorious Works sunburst mark and Until's icon come from `glorious-works/brand`.
+Self-hosted fonts (League Gothic, Barlow, and Barlow Condensed) are distributed under the SIL Open Font Licence (see `public/OFL-league-gothic.txt` and `public/OFL-barlow.txt`). The Glorious Works sunburst mark and Until's icon come from the Glorious Works brand assets.
+
+Made with AI: [colophon](https://glorious.works/colophon/). Licensed under the [MIT licence](LICENSE).

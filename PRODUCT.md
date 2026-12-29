@@ -41,7 +41,7 @@ A Glorious Works counterpart to timeanddate.com's countdown creator: pick when t
 ## Brand Commitments
 
 - A Glorious Works web app alongside Sundial and Bin Night. Nothing sells: no prices, ads, tips, or booking.
-- Uses the Glorious Works Signal Bench palette (Signal Yellow `#FEC94E`, Deep Cobalt `#142A7A` / `#3A62D0`, Cream `#FFF8E7`, Ink `#1E1E1E`, Tomato `#C83C25`), self-hosted OFL fonts (League Gothic, Barlow Condensed, Barlow), and the official sunburst mark and favicons from `glorious-works/brand`.
+- Uses the Glorious Works Signal Bench palette (Signal Yellow `#FEC94E`, Deep Cobalt `#142A7A` / `#3A62D0`, Cream `#FFF8E7`, Ink `#1E1E1E`, Tomato `#C83C25`), self-hosted OFL fonts (League Gothic, Barlow Condensed, Barlow), and the official sunburst mark and favicons from the Glorious Works brand assets.
 - Footer links to `https://glorious.works/`, `https://glorious.works/try/until/`, and `https://glorious.works/colophon/` ("How this site is made").
 - Voice: plain British English, concise, zero hype.
 

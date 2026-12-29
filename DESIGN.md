@@ -243,7 +243,7 @@ Rounded mechanical corners: 12px on the dark chassis, 7px on individual split-fl
 - **Do** keep form fields compact and aligned inside the 24rem bench column.
 - **Do** position popovers with CSS classes (`.is-above`, `.is-align-right`, `<640px` bottom sheet) so strict `style-src 'self'` CSP never needs `'unsafe-inline'`.
 - **Do** maintain >=44px touch targets on mobile/coarse pointers and full keyboard navigation across every bespoke picker.
-- **Do** copy favicons, sunburst mark, and fonts from `glorious-works/brand` and `glorious-works/site` rather than redrawing them here.
+- **Do** copy favicons, sunburst mark, and fonts from the Glorious Works brand assets rather than redrawing them here.
 
 ### Don't:
 - **Don't** fall back to bare yellow-and-black grid boxes or unstyled browser `<input type="time">` controls.
